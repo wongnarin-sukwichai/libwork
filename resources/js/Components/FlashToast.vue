@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import Icon from '@/Components/Icon.vue';
 
@@ -13,8 +13,16 @@ const variants = {
 };
 
 const page = usePage();
+onMounted(() => start(page.props.flash));
+</script>
+
+<script>
+// state + ตัวฟัง event อยู่ระดับ module (มีชุดเดียวทั้งแอป) — ถ้าผูกต่อ component
+// ตอนเปลี่ยน layout (เช่น login: PublicLayout → AppLayout) ตัวใหม่ mount แล้วแสดง flash
+// และ event success ของ visit เดียวกันก็แสดงอีก → toast ซ้ำ 2 อัน
 const toasts = ref([]);
 let seq = 0;
+let started = false;
 
 const push = (type, text) => {
     toasts.value.push({ id: ++seq, type, text });
@@ -26,12 +34,13 @@ const showFlash = (flash) => {
     if (flash?.error) push('error', flash.error);
 };
 
-let off = null;
-onMounted(() => {
-    showFlash(page.props.flash);
-    off = router.on('success', (event) => showFlash(event.detail.page.props.flash));
-});
-onBeforeUnmount(() => off?.());
+// เรียกครั้งแรกตอนโหลดหน้า: แสดง flash ของหน้าแรก แล้วฟังทุก visit ที่สำเร็จ
+function start(initialFlash) {
+    if (started) return;
+    started = true;
+    showFlash(initialFlash);
+    router.on('success', (event) => showFlash(event.detail.page.props.flash));
+}
 </script>
 
 <template>

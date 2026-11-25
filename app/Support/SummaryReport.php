@@ -53,8 +53,16 @@ class SummaryReport
             }
         }
 
+        // แนวโน้มรายเดือน (แท็บกราฟ): ยอดรวมทุกคนแยกตามเดือน ใช้กฎนับเดียวกับตาราง
+        $months = [];
+        for ($m = $from->startOfMonth(); $m->lessThanOrEqualTo($to); $m = $m->addMonth()) {
+            // leave = ลารวม (ไม่รวมไปราชการ) · by_type = แยกประเภท (sick/personal/vacation/other/duty)
+            $months[$m->format('Y-m')] = ['month' => $m->format('Y-m'), 'present' => 0, 'leave' => 0.0, 'duty' => 0.0, 'absent' => 0, 'late_count' => 0, 'ot_minutes' => 0,
+                'by_type' => array_fill_keys([...array_keys(self::LEAVE_COLUMNS), 'other', 'duty'], 0.0)];
+        }
+
         $deptOn = DailyReport::departmentsOn($users, $to->min($today));
-        $rows = $users->map(function (User $u) use ($attendances, $leaves, $leaveTypes, $workdays, $last, $deptOn) {
+        $rows = $users->map(function (User $u) use ($attendances, $leaves, $leaveTypes, $workdays, $last, $deptOn, &$months) {
             $mine = $attendances->get($u->id, collect());
             $normal = $mine->where('type', 'normal');
             $ot = $mine->where('type', 'ot');
@@ -65,17 +73,35 @@ class SummaryReport
                 if ($r = $byUser[$u->id] ?? null) {
                     $type = $leaveTypes->get($r->leave_type_id);
                     $key = $type?->category === 'duty' ? 'duty' : (isset(self::LEAVE_COLUMNS[$type?->code]) ? $type->code : 'other');
-                    $leave[$key] += $r->half_day ? 0.5 : 1;
+                    $days = $r->half_day ? 0.5 : 1;
+                    $leave[$key] += $days;
+                    $month = substr($date, 0, 7);
+                    $months[$month][$key === 'duty' ? 'duty' : 'leave'] += $days;
+                    $months[$month]['by_type'][$key] += $days;
                 }
             }
 
             $start = $u->start_date?->toDateString();
             $end = $u->end_date?->toDateString();
             $own = array_filter($workdays, fn ($d) => (! $start || $d >= $start) && (! $end || $d <= $end));
-            $absent = count(array_filter($own, fn ($d) => $d <= $last->toDateString() && ! isset($checkedIn[$d]) && ! isset($leaves[$d][$u->id])));
+            $absentDays = array_filter($own, fn ($d) => $d <= $last->toDateString() && ! isset($checkedIn[$d]) && ! isset($leaves[$d][$u->id]));
+            $absent = count($absentDays);
 
             $late = $normal->where('late_minutes', '>', 0);
             $early = $normal->where('early_leave_minutes', '>', 0);
+
+            foreach ($checkedIn->keys() as $d) {
+                $months[substr($d, 0, 7)]['present']++;
+            }
+            foreach ($absentDays as $d) {
+                $months[substr($d, 0, 7)]['absent']++;
+            }
+            foreach ($late as $a) {
+                $months[$a->work_date->format('Y-m')]['late_count']++;
+            }
+            foreach ($ot as $a) {
+                $months[$a->work_date->format('Y-m')]['ot_minutes'] += (int) $a->worked_minutes;
+            }
 
             return [
                 'user_id' => $u->id,
@@ -116,6 +142,7 @@ class SummaryReport
             'groups' => $groups->all(),
             'total' => self::format(self::sum($rows)),
             'people' => $rows->count(),
+            'months' => array_values($months),
         ];
     }
 

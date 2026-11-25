@@ -3,12 +3,14 @@ import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import FadeSwap from '@/Components/FadeSwap.vue';
 import Icon from '@/Components/Icon.vue';
+import SummaryCharts from '@/Components/charts/SummaryCharts.vue';
 import { thaiDate, isoDate } from '@/utils/thaiDate';
 import { url } from '@/utils/url';
 import { STATUS_TONES } from '@/utils/statusTones';
 
 // สรุปภาพรวมการมาปฏิบัติงานและการลา ทุกคน ช่วงวันที่อิสระ (เช่น ทั้งปีงบประมาณ) · จัดกลุ่มตามกลุ่มงาน
 const props = defineProps({ report: Object });
+const tab = ref('table'); // ตาราง | กราฟ (เปลี่ยนช่วงวันที่แล้วยังอยู่แท็บเดิม เพราะ preserveState)
 
 const from = ref(props.report.from);
 const to = ref(props.report.to);
@@ -98,8 +100,22 @@ const numbered = computed(() => {
             </div>
         </div>
 
+        <div class="flex w-fit gap-1 rounded-xl border border-line bg-white p-1" role="tablist">
+            <button
+                v-for="[k, label, icon] in [['table', 'ตาราง', 'list-checks'], ['chart', 'กราฟ', 'chart-column']]"
+                :key="k"
+                type="button"
+                role="tab"
+                :aria-selected="tab === k"
+                class="flex items-center gap-1.5 rounded-[9px] px-4 py-2 text-sm"
+                :class="tab === k ? 'bg-navy-700 font-bold text-white' : 'hover:bg-soft'"
+                @click="tab = k"
+            ><Icon :name="icon" :size="16" /> {{ label }}</button>
+        </div>
+
         <FadeSwap>
-            <section :key="query" class="card overflow-hidden">
+            <SummaryCharts v-if="tab === 'chart'" :key="`chart-${query}`" :report="report" :person-href="personHref" />
+            <section v-else :key="`table-${query}`" class="card overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[1100px] border-collapse text-sm">
                         <thead>
