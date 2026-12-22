@@ -280,7 +280,7 @@ Authorization: Bearer <token>
 - สำรองฐานข้อมูล `libwork_db` และรูปลงเวลา `storage/app/private/attendance` สม่ำเสมอ
 
 :::warn
-ก่อนเปิดใช้จริง: ลบข้อมูลตัวอย่าง `php artisan libwork:mock --clean` · ลบปุ่มทางลัดทดสอบ (ส่วน `DEV ONLY`) และบัญชีทดสอบ · ระงับบัญชีตั้งต้น `admin@libwork.test`
+ย้ายฐานข้อมูลมาจากเครื่องพัฒนา: กด **สร้าง token ใหม่** ในแท็บ API token ก่อนเปิดใช้ (token ที่ใช้ทดสอบจะใช้ไม่ได้) · คำสั่ง `php artisan libwork:mock` มีไว้สร้างข้อมูลตัวอย่าง **ห้ามรันบนเซิร์ฟเวอร์จริง**
 :::
 
 ## แก้ปัญหาที่พบบ่อย

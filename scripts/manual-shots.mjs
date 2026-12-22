@@ -4,8 +4,9 @@
 // - ที่อยู่ localhost ในภาพเปลี่ยนเป็นที่อยู่จริง http://202.28.32.99:8083
 //
 // ใช้: node scripts/manual-shots.mjs [ชื่อภาพ ...]   (ไม่ใส่ = ถ่ายทุกภาพ) · ถ่ายแล้วต้องเปิดดูว่าเลขไม่ทับปุ่ม
-// ค่าที่ตั้งได้ (env): MANUAL_BASE (ค่าเริ่มต้น http://localhost/libwork_new/public), MANUAL_EMAIL, MANUAL_PASSWORD, CHROME_PATH
-// ต้องมีข้อมูลตัวอย่างก่อน: php artisan libwork:mock 2026-12-21
+// ต้องตั้ง (env): MANUAL_EMAIL, MANUAL_PASSWORD = บัญชี admin ที่ใช้ login (ไม่เก็บรหัสไว้ในไฟล์)
+// ตั้งได้ (env): MANUAL_BASE (ค่าเริ่มต้น http://localhost/libwork_new/public), CHROME_PATH
+// ต้องมีข้อมูลตัวอย่างก่อน: php artisan libwork:mock 2026-12-21 · ถ่ายเสร็จแล้วลบ: libwork:mock --clean + ลบเครื่อง kiosk ตัวอย่าง
 // หมายเหตุ: สร้างเครื่อง kiosk "จอชั้น 1 (ตัวอย่าง)" ในฐานข้อมูลเพื่อถ่ายหน้าจอ kiosk (ใช้เฉพาะเครื่องพัฒนา)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -16,8 +17,12 @@ import puppeteer from 'puppeteer-core';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(ROOT, 'public/img/manual');
 const BASE = process.env.MANUAL_BASE ?? 'http://localhost/libwork_new/public';
-const EMAIL = process.env.MANUAL_EMAIL ?? 'admin@libwork.test';
-const PASSWORD = process.env.MANUAL_PASSWORD ?? 'password';
+const EMAIL = process.env.MANUAL_EMAIL;
+const PASSWORD = process.env.MANUAL_PASSWORD;
+if (!EMAIL || !PASSWORD) {
+    console.error('ตั้ง MANUAL_EMAIL และ MANUAL_PASSWORD (บัญชี admin) ก่อนรัน');
+    process.exit(1);
+}
 const CHROME = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const REAL_URL = 'http://202.28.32.99:8083';
 const DATE = '2026-12-21'; // วันที่มีข้อมูลตัวอย่าง
