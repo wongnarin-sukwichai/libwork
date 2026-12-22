@@ -72,6 +72,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/person.pdf', [ReportController::class, 'personPdf']);
         Route::get('/reports/person.xlsx', [ReportController::class, 'personExcel']);
         Route::get('/stats', [\App\Http\Controllers\StatsController::class, 'page']);
+        Route::get('/manual', [\App\Http\Controllers\Admin\ManualController::class, 'show']); // ?book=staff|admin (admin เฉพาะ admin)
         Route::get('/summary', [SummaryController::class, 'index']);
         Route::get('/reports/summary.pdf', [SummaryController::class, 'pdf']);
         Route::get('/reports/summary.xlsx', [SummaryController::class, 'excel']);

@@ -146,3 +146,59 @@
         transform: none;
     }
 }
+
+/* คู่มือ (Pages/Admin/Manual.vue): เนื้อหาที่แปลงจาก Markdown + บล็อกพิเศษ (ดู Admin/ManualController) */
+.manual { color: var(--color-ink); font-size: 15px; line-height: 1.75; } /* เท่าเมนูด้านซ้าย (ผู้ใช้ขอ) */
+.manual > :first-child, .manual > div > :first-child { margin-top: 0; }
+.manual-title { font-size: 22px; font-weight: 700; line-height: 1.3; margin: 0 0 6px; }
+.manual h1 { font-size: 24px; font-weight: 700; margin: 0 0 12px; }
+.manual h2 { font-size: 19px; font-weight: 700; margin: 28px 0 10px; }
+.manual h3 { font-size: 17px; font-weight: 700; margin: 34px 0 10px; padding-top: 22px; border-top: 1px solid var(--color-line); }
+.manual p, .manual ul, .manual ol, .manual table, .manual pre, .manual blockquote { margin: 0 0 14px; }
+.manual ul { list-style: disc; padding-left: 1.4em; }
+.manual li { margin: 4px 0; }
+.manual a { color: var(--color-navy-700); text-decoration: underline; }
+.manual strong { font-weight: 700; }
+.manual code { background: var(--color-soft); border-radius: 6px; padding: 1px 6px; font-size: 0.9em; }
+.manual pre { background: var(--color-ink); color: #fff; border-radius: 12px; padding: 14px 16px; overflow-x: auto; }
+.manual pre code { background: none; padding: 0; color: inherit; }
+.manual blockquote { border-left: 4px solid var(--color-sun-500); background: var(--color-page); border-radius: 0 10px 10px 0; padding: 10px 14px; color: var(--color-muted); }
+.manual blockquote p { margin: 0; }
+.manual img { max-width: 100%; }
+.manual table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.manual th, .manual td { border: 1px solid var(--color-line); padding: 7px 10px; text-align: left; vertical-align: top; }
+.manual th { background: var(--color-soft); font-weight: 600; }
+.manual hr { border: 0; border-top: 1px solid var(--color-line); margin: 24px 0; }
+
+/* ขั้นตอน: เลขในวงกลมเหลือง ตรงกับเลขที่วาดบนภาพหน้าจอ */
+.manual ol { list-style: none; counter-reset: step; padding: 0; display: grid; gap: 8px; }
+.manual ol > li { counter-increment: step; position: relative; padding: 1px 0 0 38px; margin: 0; min-height: 26px; }
+.manual ol > li::before {
+    content: counter(step); position: absolute; left: 0; top: 2px;
+    width: 26px; height: 26px; border-radius: 999px; background: var(--color-sun-500); color: #000;
+    font-weight: 700; font-size: 14px; line-height: 26px; text-align: center;
+}
+
+/* ภาพหน้าจอ */
+.manual figure.shot { margin: 8px 0 18px; }
+.manual figure.shot a { display: block; cursor: zoom-in; }
+.manual figure.shot img { display: block; width: 100%; margin: 0 auto; border: 1px solid var(--color-line); border-radius: 14px; box-shadow: 0 6px 20px rgb(15 30 58 / 0.08); }
+.manual figure.shot figcaption { margin-top: 6px; font-size: 14px; color: var(--color-muted); text-align: center; }
+
+/* กล่องเคล็ดลับ / ข้อควรระวัง */
+.manual .callout { border-radius: 14px; padding: 12px 16px; margin: 0 0 16px; border: 1px solid; }
+.manual .callout > :last-child { margin-bottom: 0; }
+.manual .callout-head { font-weight: 700; margin-bottom: 2px; }
+.manual .callout-tip { background: #eef6ff; border-color: #cfe2fb; }
+.manual .callout-tip .callout-head { color: var(--color-navy-700); }
+.manual .callout-warn { background: #fff6e5; border-color: #f7dc9c; }
+.manual .callout-warn .callout-head { color: #8a5a00; }
+
+/* อ่านเพิ่มเติม (กดเปิด-ปิด) */
+.manual details.more { border: 1px solid var(--color-line); border-radius: 14px; margin: 0 0 12px; background: #fff; }
+.manual details.more > summary { cursor: pointer; list-style: none; padding: 12px 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.manual details.more > summary::-webkit-details-marker { display: none; }
+.manual details.more > summary::before { content: '›'; font-size: 20px; line-height: 1; color: var(--color-muted); transition: transform 0.15s; }
+.manual details.more[open] > summary::before { transform: rotate(90deg); }
+.manual details.more > summary:hover { background: var(--color-page); border-radius: 14px; }
+.manual .more-body { padding: 0 16px 6px; }

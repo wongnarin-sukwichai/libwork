@@ -27,6 +27,7 @@ return [
             ['label' => 'สถิติ', 'href' => '/staff/stats', 'icon' => 'chart-pie'],
             ['label' => 'ตรวจสอบรายการ', 'href' => '/staff/close', 'icon' => 'list-checks'],
             ['label' => 'สะสมวันลา', 'href' => '/staff/carry-over', 'icon' => 'calculator'],
+            ['label' => 'คู่มือ', 'href' => '/staff/manual', 'icon' => 'book-open'],
         ]],
         ['module' => 'ระบบ', 'admin_only' => true, 'items' => [
             ['label' => 'สมาชิก', 'href' => '/staff/members', 'icon' => 'users'],

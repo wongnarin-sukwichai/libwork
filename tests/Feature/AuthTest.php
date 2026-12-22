@@ -86,6 +86,23 @@ class AuthTest extends TestCase
         $this->actingAs($admin)->get('/admin/settings')->assertOk();
     }
 
+    public function test_manuals_staff_book_for_staff_admin_book_for_admin_only(): void
+    {
+        $staff = User::factory()->staff()->create();
+        $this->actingAs($staff)->get('/staff/manual')
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p->component('Admin/Manual')->where('book', 'staff')->has('books', 1)
+                ->where('sections.0.id', 'sec-1')
+                ->where('tasks.0.target', 'sec-2')
+                ->where('sections.1.html', fn ($html) => str_contains($html, '<figure class="shot">') && str_contains($html, 'class="callout callout-tip"') && str_contains($html, '<details class="more">')));
+        $this->actingAs($staff)->get('/staff/manual?book=admin')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/staff/manual')->assertForbidden();
+
+        $this->actingAs(User::factory()->admin()->create())->get('/staff/manual?book=admin')
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p->where('book', 'admin')->has('books', 2));
+    }
+
     public function test_menu_hides_settings_from_staff(): void
     {
         $staff = User::factory()->staff()->create();

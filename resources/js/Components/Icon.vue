@@ -2,14 +2,15 @@
 // ไอคอนที่ใช้ในระบบ (lucide) ระบุด้วยชื่อ เช่น <Icon name="house" />
 import {
     ArrowDown, ArrowUp, Building2, Calculator, CalendarCheck, CalendarDays, ChartColumn, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck,
-    Clock, FilePen, History, House, ListChecks, LogIn, LogOut, Menu, Pencil, Plus, Search, Settings,
-    ShieldCheck, Upload, UserCheck, UserMinus, UserSearch, Users, X, ArrowRightLeft, IdCard, KeyRound, ChartPie, Copy,
+    Clock, FilePen, History, House, ListChecks, LogIn, LogOut, Menu, Monitor, Pencil, Plus, Search, Settings,
+    ShieldCheck, Upload, UserCheck, UserMinus, UserSearch, Users, X, ArrowRightLeft, IdCard, KeyRound, ChartPie, Copy, BookOpen,
 } from 'lucide-vue-next';
 
 const icons = {
     'arrow-down': ArrowDown,
     'arrow-up': ArrowUp,
     'arrow-right-left': ArrowRightLeft,
+    'book-open': BookOpen,
     building: Building2,
     calculator: Calculator,
     'calendar-check': CalendarCheck,
@@ -32,6 +33,7 @@ const icons = {
     'log-in': LogIn,
     'log-out': LogOut,
     menu: Menu,
+    monitor: Monitor,
     pencil: Pencil,
     plus: Plus,
     search: Search,
