@@ -8,14 +8,16 @@
 
 | เฟส | สถานะ | ขอบเขต |
 |---|---|---|
-| 1 พื้นฐาน | ✅ | login Google + รหัสผ่านสำรอง, role, สมาชิก, กลุ่มงาน + ย้ายพร้อมวันที่มีผล, ประเภทบุคลากร, ตั้งค่า, นำเข้าข้อมูลเดิม |
+| 1 พื้นฐาน | ✅ | login อีเมล + รหัสผ่าน (ตัด Google แล้ว), role, สมาชิก, กลุ่มงาน + ย้ายพร้อมวันที่มีผล, ประเภทบุคลากร, ตั้งค่า, นำเข้าข้อมูลเดิม |
 | 2 ลงเวลา | ✅ | kiosk C3 (ลงทะเบียนเครื่อง, ออฟไลน์, แถบสถานะ), รูปแบบเวลา + วันพิเศษ, คำนวณชั่วโมง, หน้าแรก HR รายวัน, แก้เวลาพร้อมประวัติ, หน้า member |
-| 2b ลงเวลาผ่านมือถือ | ⬜ ยังไม่ทำ | ปิดเป็นค่าเริ่มต้น, จำกัด IP และ/หรือพิกัด (geofence), บังคับเซลฟี่, อนุญาตรายคน (`users.mobile_checkin` มีแล้ว), แท็บตั้งค่า "ลงเวลาผ่านมือถือ" ยังเป็น soon |
+| 2b ลงเวลาผ่านมือถือ | ⬜ ยังไม่ทำ | **ต้องมี HTTPS** (กล้อง/GPS ใช้ไม่ได้บน http://IP ต้องคุยใหม่ก่อนทำ) · ปิดเป็นค่าเริ่มต้น, จำกัด IP และ/หรือพิกัด (geofence), บังคับเซลฟี่, อนุญาตรายคน (`users.mobile_checkin` มีแล้ว), แท็บตั้งค่า "ลงเวลาผ่านมือถือ" ยังเป็น soon |
 | 3 วันลา | ✅ | ประเภทลา, นโยบายตามประเภทบุคลากร, วันหยุด, ยอดคงเหลือ, ยอดยกมาปีงบ (ร่าง → ตรวจ → ยืนยัน), บันทึกวันลา, ปฏิทิน, หน้าแรกสาธารณะ |
 | 4 รายงาน | ✅ | PDF รายวัน (A4 แนวตั้ง), Excel, รายบุคคล + PDF/Excel, สรุปภาพรวมทุกคนช่วงวันที่อิสระ + PDF (A4 แนวนอน)/Excel, ตรวจสอบรายการและปิดงวดรายเดือน (ล็อกข้อมูล, เมนู "ตรวจสอบรายการ") |
-| 5 API + ติดตั้ง | ⬜ ยังไม่ทำ | API สถิติ (Sanctum token, read-only, JSON สำหรับกราฟ, ไม่ส่งรูป/ข้อมูลส่วนบุคคล) + แท็บ "API token" + คู่มือติดตั้งบน golden (nginx, cron, Google OAuth, Chrome kiosk mode) |
+| 5 API + ติดตั้ง | 🟡 API ✅ คู่มือยังไม่ทำ | เมนู "สถิติ" + API `GET /api/stats/summary` (token ที่ admin สร้างในแท็บ "API token") ✅ · ฝั่ง LibBoard ยังไม่ได้ต่อ · คู่มือติดตั้งบน golden (nginx `listen 8083`, firewall, cron, Chrome kiosk mode + flag กล้อง) |
 
-- เทสต์: 64 ข้อผ่านทั้งหมด (`php artisan test`) · `npm run build` ผ่าน
+- **รอบ 22 ธ.ค. 2569 (ยังไม่ commit):** เปลี่ยนเป็นใช้ผ่าน `http://202.28.32.99:8083` ไม่ใช้โดเมน (กัน DNS มหาวิทยาลัยล่ม) · ตัด Google login ทั้งหมด (Socialite, `GoogleController`, route, ค่า `login.google`/`login.password`, คอลัมน์ `google_id`/`avatar` ลบด้วย migration 2026_12_22) · login อีเมล + รหัสผ่านใช้ได้เสมอ · admin ตั้ง/รีเซ็ตรหัสในฟอร์มสมาชิก (เว้นว่าง = ไม่เปลี่ยน, ต้องมีอีเมล, ≥ 8 ตัว) + ป้าย "ยังไม่ตั้งรหัสผ่าน" · ผู้ใช้เปลี่ยนเองที่ไอคอนกุญแจท้าย sidebar (`Components/PasswordModal.vue`, `PUT /me/password` ต้องใส่รหัสเดิม)
+- **รอบ 22 ธ.ค. 2569 (ต่อ, ยังไม่ commit):** เมนู "สถิติ" `/staff/stats` (staff+admin, `Pages/Staff/Stats.vue`) + API `GET /api/stats/summary?fy=` (`routes/api.php`, `StatsController`) ข้อมูลจาก `Support/StatsReport` (แคช 5 นาที) ตามปีงบ: ก. วันนี้ ข. วันลาแยกประเภทรายเดือน ค. สาย/OT รายเดือน ง. แยกกลุ่มงาน (เฉลี่ยต่อคน) จ. จำนวนบุคลากรแยกประเภท/กลุ่มงาน · **ยอดรวมเท่านั้น ห้ามใส่ชื่อ/อีเมล/รูป** (มีเทสต์ตรวจ) · token: `Support/ApiToken` เก็บ sha256 ใน settings (`api.stats_token_*`) มีทีละ 1 อัน แสดงครั้งเดียวตอนสร้าง (flash `api_token`) · ปุ่มคัดลอกใช้ execCommand เพราะ http ไม่มี clipboard API · ทางลัดทดสอบเพิ่มปุ่ม member (เลือก member ที่มีข้อมูลลงเวลามากสุด 60 วัน) · **รหัสผ่านตั้งต้น = รหัสลงเวลา** (`php artisan libwork:init-passwords` เฉพาะคนที่ยังไม่มีรหัส, สมาชิกใหม่ที่เว้นช่องรหัส) รันกับฐานในเครื่องแล้ว 55 คน (34 คนไม่มีอีเมล login ไม่ได้, 4 คนไม่มีรหัสลงเวลา) · admin หลัก `wongnarin.s@msu.ac.th` / `w123` (`AdminSeeder` รันเดี่ยวได้ ยกบัญชีเดิมเป็น admin ไม่ทับรหัสที่เปลี่ยนแล้ว · `DatabaseSeeder` ทั้งชุดรันซ้ำไม่ได้: holidays ซ้ำ) รันกับฐานในเครื่องแล้ว
+- เทสต์: 74 ข้อผ่านทั้งหมด (`php artisan test`) · `npm run build` ผ่าน
 - git: branch main · งานรอบ 24 และ 25 พ.ย. commit แล้ว (ยังไม่ push) · commit/push เมื่อผู้ใช้สั่งเท่านั้น
 - **รอบ 25 พ.ย. 2569:** แก้ toast ขึ้นซ้ำ 2 อันตอน login (state/listener ของ `FlashToast` อยู่ระดับ module) · หน้าสรุปภาพรวมเพิ่มแท็บ ตาราง | กราฟ: กราฟแรก = วันลาป่วย/กิจ/พักผ่อน/ไปราชการ เทียบรายเดือน (แท่งเรียงกัน + ตารางตัวเลขใต้กราฟ), donut สัดส่วนวันทำการ, donut วันลาแยกประเภท, แนวโน้มรายเดือน (วันปฏิบัติงาน/สาย/OT, แสดงเมื่อ > 1 เดือน), เทียบกลุ่มงาน (เฉลี่ยต่อคน), อันดับ 10 คน · มี animation · ผู้ใช้จะนำกราฟไปเสนอ HR
 - **กราฟยังไม่ได้ดูด้วยตา** (ไม่มีเบราว์เซอร์) และข้อมูลจริงยังมีวันลาน้อย กราฟเกือบว่าง · ยังไม่ได้ถามว่าจะใส่ลา "อื่นๆ" ในกราฟรายเดือนไหม
@@ -31,14 +33,15 @@
 - เพิ่มวันหยุดตามจันทรคติและวันหยุดชดเชย (seeder ใส่เฉพาะวันที่ตายตัวของปีงบ 2570)
 - กำหนด admin/staff ตัวจริง (ทุกคนที่นำเข้าเป็น member) แล้วระงับบัญชีตั้งต้น `admin@libwork.test` (ตอนนี้อยู่ในกลุ่มสำนักงานเลขานุการ จึงขึ้นในรายงาน)
 - แม่บ้าน 5 คนย้ายเข้ากลุ่ม "เจ้าหน้าที่ทำความสะอาด" แล้ว (เดิมชื่อกลุ่ม "แม่บ้าน") เหลือบัญชี "ทดสอบระบบ" ที่ไม่มีกลุ่มงาน · มีอีเมลแค่ 22/56 คน (คนไม่มีอีเมลลงเวลาที่ kiosk ได้แต่ login ไม่ได้)
-- ใส่ `GOOGLE_CLIENT_ID/SECRET` ใน .env (callback `{APP_URL}/auth/google/callback`)
+- admin ตั้งรหัสผ่านให้ทุกคนที่ต้อง login (หน้าสมาชิก) · คนไม่มีอีเมลต้องกรอกอีเมลก่อน
+- เครื่อง kiosk: เปิด `chrome://flags/#unsafely-treat-insecure-origin-as-secure` ใส่ `http://202.28.32.99:8083` → Enabled (ไม่งั้นกล้องไม่ทำงานบน http) แล้วตั้ง Chrome kiosk mode เปิด `http://202.28.32.99:8083/kiosk` ตอน startup
 - ข้อมูลตัวอย่าง `php artisan libwork:mock [date]` (ผู้ใช้ mock1–4@libwork.test: ปกติ/สาย/ลาป่วย/ไปราชการ) รูปเข้า/ออกเป็นโลโก้แทนรูปจริง (ไฟล์ `mock-*.jpg`) ลบด้วย `--clean` ก่อนใช้จริง
 - **ก่อนขึ้น host ต้องลบทางลัดทดสอบ** (ปุ่ม admin/staff บนแถบหัว, ทำงานเฉพาะ `APP_ENV=local`): `app/Http/Controllers/DevLoginController.php`, route `/dev/login/{role}` ใน `routes/web.php`, `dev_login` ใน `HandleInertiaRequests`, บล็อก `[DEV ONLY]` ใน `Layouts/PublicLayout.vue` (ค้นคำว่า `DEV ONLY`) · ถ้ากดปุ่ม staff ตอนยังไม่มี staff จะสร้าง `staff@libwork.test` ให้ ต้องลบบัญชีนี้ด้วย
 
 ## ข้อตกลงกับผู้ใช้ (อย่ารื้อใหม่ ถ้าจะเปลี่ยนให้ถามก่อน)
-- **ติดตั้ง:** เซิร์ฟเวอร์เดียวที่ `https://golden.msu.ac.th/libwork` (เครื่องเดียวกับระบบเดิม 202.28.32.99, nginx, ใบรับรอง `*.msu.ac.th` หมดอายุ 5 มี.ค. 2570) ไม่มีเวอร์ชันไคลเอนต์ · ขอโดเมนย่อยไม่ได้ (IT ต่างหน่วยงาน)
-- **Kiosk:** ช่องทางหลัก, เครื่องต่อสายแลนเข้าเซิร์ฟเวอร์ได้โดยไม่ต้อง authen เน็ตมหาวิทยาลัย (ทดสอบแล้ว ไม่ต้องแก้ hosts) · แม่บ้านเปิดเครื่องตอนเช้า ต้องใช้ง่าย · หน้าลงเวลาไม่แสดงป้ายล่วงเวลาพิเศษ
-- **Login:** เป็น modal (`Components/LoginModal.vue`) เปิดจากปุ่มแถบหัว · `/login` = หน้าแรก + เปิด modal (`openLogin`) · Google เฉพาะอีเมลที่ admin เพิ่มไว้ (ไม่สมัครเอง) · role: admin, staff (= HR, ไม่มีสิทธิ์หน้าสมาชิก/ตั้งค่า), member
+- **ติดตั้ง (ตกลง 22 ธ.ค. 2569):** ใช้ผ่าน **`http://202.28.32.99:8083` อย่างเดียว ไม่ใช้โดเมน** (กัน DNS มหาวิทยาลัยล่ม · เซิร์ฟเวอร์อยู่อาคารเดียวกับเครื่อง kiosk) · เครื่องเดียวกับระบบเดิม (golden, nginx) รันที่ root ไม่มี sub-path · http ไม่เข้ารหัส ผู้ใช้ยอมรับแล้ว · ไม่มีเวอร์ชันไคลเอนต์ (ไม่ติดตั้ง XAMPP ที่ client)
+- **Kiosk:** ช่องทางหลัก, ต่อสายแลนเข้าเซิร์ฟเวอร์ทาง IP · Chrome ต้องเปิด flag `unsafely-treat-insecure-origin-as-secure` ให้ IP:port กล้องจึงทำงาน · แม่บ้านเปิดเครื่องตอนเช้า ต้องใช้ง่าย · หน้าลงเวลาไม่แสดงป้ายล่วงเวลาพิเศษ
+- **Login:** เป็น modal (`Components/LoginModal.vue`) เปิดจากปุ่มแถบหัว · `/login` = หน้าแรก + เปิด modal (`openLogin`) · **อีเมล + รหัสผ่านในฐานข้อมูลเท่านั้น** (ไม่ใช้ Google: callback เป็น IP ไม่ได้) · admin ตั้ง/รีเซ็ตรหัสให้ ผู้ใช้เปลี่ยนเองได้ · คนไม่มีอีเมลลงเวลาที่ kiosk ได้อย่างเดียว · role: admin, staff (= HR, ไม่มีสิทธิ์หน้าสมาชิก/ตั้งค่า), member
 - **เวลาปกติ:** 08:30–16:30, ผ่อนผัน 5 นาที (นับเต็มเหมือนตรงเวลา), สายนับนาทีจาก 08:30, มาก่อนไม่นับ, หักพัก 12–13 น., นับไม่เกิน 16:30
 - **เวลายืดหยุ่น (รายคน):** admin ติ๊ก `users.flex_time` ในหน้าสมาชิก · นับชั่วโมงจริงตั้งแต่ 08:30 (กฎหมาย) หักพัก · สาย = เข้าหลัง `flex.latest_start` (09:00) · ชม. สุทธิ < `flex.min_minutes` (420) = "ชม. ไม่ครบ" (เก็บใน early_leave_minutes) · นับได้ถึง latest+min+พัก (17:00) · OT ไม่ยืดหยุ่น · ตั้งค่าที่ แท็บรูปแบบเวลา
 - **OT:** วันทำการ 16:30–20:00 เริ่มนับ 17:00 ปัดลงชั่วโมงเต็ม เพดาน 4 ชม. (ได้ 3) · วันหยุด 10:00–18:00 หักพัก เพดาน 7 · ล่วงเวลาพิเศษถึง 22:00 = OT ปกติ 3 + OT พิเศษ 2 (รายงานแยกคอลัมน์) กำหนดรายวันในปฏิทิน · ทุกค่าตั้งได้ในหลังบ้าน
@@ -59,22 +62,22 @@
 - หน้าสรุปภาพรวมมีแท็บ ตาราง | กราฟ (`Components/charts/`: `DonutChart`, `BarList`, `MonthColumns`, `SummaryCharts`) วาด SVG เอง ไม่มีไลบรารี · สีใน `utils/chartColors.js` (ผ่าน validator ตาบอดสีแล้ว) · ข้อมูลรายเดือนจาก `SummaryReport` key `months` · กราฟอยู่เฉพาะหน้าเว็บ ไม่อยู่ใน PDF · animation: SVG ใช้ `utils/tween.js` (`useTween`, ปิดเองเมื่อ prefers-reduced-motion), `BarList` ใช้ CSS transition
 - component ใช้ซ้ำ: `PersonPicker` (autocomplete เลือกบุคลากร, หน้ารายบุคคล), `Pager` (แบ่งหน้าฝั่งเบราว์เซอร์, หน้าปิดงวด 25/หน้า)
 - เมนู "ยอดยกมาปีงบ" เปลี่ยนชื่อเป็น "สะสมวันลา" (URL เดิม `/staff/carry-over`) มีคอลัมน์ประเภทบุคลากร เรียงตามประเภทแล้วตามชื่อ · หน้าสมาชิกจัดกลุ่มตามกลุ่มงานแบบหน้ารายวัน (ไม่มีกลุ่มอยู่ท้าย, หัวกลุ่มแสดงจำนวนรวมทุกหน้า)
-- หน้าแรก HR: แท็บเวลาปกติ การ์ด 7 ใบ (แยก ลา / ไปราชการ) · แท็บ OT 3 ใบ (มาปฏิบัติงาน (OT) / ล่วงเวลาพิเศษ / ไม่ได้ลงเวลาออก) เพราะแสดงเฉพาะคนที่มีรายการ OT · PDF สรุปตรงกัน · สีเดียวกับ badge ของสถานะนั้น ใช้ `utils/statusTones.js` ร่วมกับ `StatusPill` · คอลัมน์ "ชม. สะสม" · ปุ่ม Excel เขียว `bg-excel` (`#217346`) ทุกหน้า · ปุ่ม PDF ใช้คำว่า "PDF"
+- หน้าแรก HR: แท็บเวลาปกติ การ์ด 7 ใบ (แยก ลา / ไปราชการ) · แท็บ OT 3 ใบ (มาปฏิบัติงาน (OT) / ล่วงเวลาพิเศษ / ไม่ได้ลงเวลาออก) เพราะแสดงเฉพาะคนที่มีรายการ OT · PDF สรุปตรงกัน · **การ์ดตัวเลข = `Components/StatCard.vue`** (พื้นขาว ขอบเส้น แถบสีซ้าย `STATUS_BARS` ใน `utils/statusTones.js` โทนเดียวกับ badge · ผู้ใช้เลือก 22 ธ.ค. ใช้ในหน้ารายวัน สรุปภาพรวม สถิติ · ลองแบบกระจก glassmorphism แล้วผู้ใช้ไม่เอา อย่าเสนอซ้ำ) · หน้าสถิติส่วน "วันนี้" = การ์ดเดียว "มาแล้ว X / Y คน" + แถบสัดส่วน (ลองกราฟเวลาเข้างานช่วงละ 15 นาทีแล้ว ผู้ใช้ไม่เอา) · ในตาราง "บันทึกลา" เป็นลิงก์ใต้ป้ายสถานะ (เฉพาะคนยังไม่มาหรือมาสาย) ปุ่มท้ายแถวเหลือ "เพิ่มเวลา/แก้ไขเวลา" อย่างเดียว · คอลัมน์ "ชม. สะสม" · ปุ่ม Excel เขียว `bg-excel` (`#217346`) ทุกหน้า · ปุ่ม PDF ใช้คำว่า "PDF"
 - Kiosk C3: พื้นขาว, ปุ่มลงเวลาเข้าเหลือง, ลงเวลาออกดำ, OT กรอบน้ำเงิน, การ์ด "ล่าสุด" เทาอ่อน `#F2F4F7`
 - สีสถานะ (`Components/StatusPill.vue`): ok เขียว, late ส้ม, bad แดง, leave ฟ้าอ่อน, duty เหลืองอ่อน, ot ม่วง (ม่วง `violet-700` = ล่วงเวลาพิเศษ)
 - คลาสส่วนกลาง (`card`, `input`, `label`, `btn-primary`, `btn-navy`, `btn-outline`, `btn-ghost`, `pill`, `field-error`) ประกาศด้วย `@utility` เพราะ Tailwind v4 ไม่ให้ `@apply` คลาสใน `@layer components`
 - การ์ด: `card` (มุม 18px + เงา) · ป้ายหัวหน้า: `rounded-[20px] bg-navy-700 text-white shadow-card`
 
 ## Stack และคำสั่ง
-- Laravel 12 (PHP 8.2.4 XAMPP, ไม่มี ext-intl) + MariaDB `libwork_db` + Inertia v3 + Vue 3 `<script setup>` (JavaScript ไม่ใช้ TS) + Vite 7 + Tailwind v4 · mPDF + PhpSpreadsheet + Socialite
-- เปิดผ่าน Apache: http://localhost/libwork/public (admin `admin@libwork.test` / `password`, รหัสผ่านสำรองเปิดเสมอเมื่อ `APP_ENV=local`) หรือ `php artisan serve` + `npm run dev`
+- Laravel 12 (PHP 8.2.4 XAMPP, ไม่มี ext-intl) + MariaDB `libwork_db` + Inertia v3 + Vue 3 `<script setup>` (JavaScript ไม่ใช้ TS) + Vite 7 + Tailwind v4 · mPDF + PhpSpreadsheet
+- เปิดผ่าน Apache: http://localhost/libwork_new/public (kiosk: `/kiosk`, admin `wongnarin.s@msu.ac.th` / `w123` หรือ `admin@libwork.test` / `password`) หรือ `php artisan serve` + `npm run dev`
 - `npm run build` ทุกครั้งหลังแก้หน้าเว็บ · `php artisan test` (sqlite in-memory; `APP_URL` ใน phpunit.xml ต้องเป็น http://localhost)
 - ฐานใหม่: `php artisan migrate:fresh --seed` → `php artisan libwork:import-legacy` (รันซ้ำได้ อัปเดตตาม `legacy_id`, ไม่ทับชื่อกลุ่มงานที่แก้แล้ว และไม่ล้างกลุ่มของคนที่ระบบเดิมไม่มีกลุ่ม) → `php artisan libwork:draft-fiscal-year`
 - cron บนเซิร์ฟเวอร์: `php artisan schedule:run` ทุกนาที (ร่างยอดวันลาทุก 1 ต.ค.)
 
 ## โครงสร้าง
 - หน้า: `resources/js/Pages/*` · layout กำหนดใน `app.js`: `Home` → `PublicLayout`, `Kiosk/*` → ไม่มี layout, ที่เหลือ → `AppLayout` (sidebar)
-- เมนูตาม role: `config/menu.php` จัดเป็นโมดูล (หัวข้อใน sidebar): staff/admin = "หน้าหลัก" (รายวัน … สะสมวันลา), admin = "ระบบ" (สมาชิก, ตั้งค่า) · `admin_only` ใช้ได้ทั้งโมดูลและเมนู · **สมาชิกเป็น admin เท่านั้น** (route `/staff/members` ใช้ `role:admin`) · สิทธิ์ route: middleware `role:admin,staff` ใน `routes/web.php` · หน้าแรกหลัง login: staff/admin → `/staff`, member → `/me`
+- เมนูตาม role: `config/menu.php` จัดเป็นโมดูล (หัวข้อใน sidebar): staff/admin = "หน้าหลัก" (รายวัน … สรุปภาพรวม, สถิติ, … สะสมวันลา), admin = "ระบบ" (สมาชิก, ตั้งค่า) · `admin_only` ใช้ได้ทั้งโมดูลและเมนู · **สมาชิกเป็น admin เท่านั้น** (route `/staff/members` ใช้ `role:admin`) · สิทธิ์ route: middleware `role:admin,staff` ใน `routes/web.php` · หน้าแรกหลัง login: staff/admin → `/staff`, member → `/me`
 - Sub-path: `<meta name="base-path">` + `resources/js/utils/url.js`; `app.js` เติม prefix ให้ Inertia request และ `fetch()` · ใช้ path ขึ้นต้น `/` ตามปกติ แต่ `<a href>` ธรรมดาและ `<img src>` ต้องครอบ `url()`
 - ตรรกะหลักอยู่ใน `app/Support/`: `WorkCalculator` (กฎนับชั่วโมง), `ScheduleResolver` (รูปแบบเวลาของวัน, `isWorkday`), `AttendanceService` (punch / manualSave), `DailyReport`, `PersonReport`, `SummaryReport` (สรุปภาพรวม: วันทำการ/ไม่ลงเวลานับถึงวันนี้ตามช่วงทำงานของแต่ละคน, ลานับรวมล่วงหน้า, ไปราชการไม่รวมในยอดลา), `LeaveService`, `CalendarEvents`, `FiscalYear`, `MonthClose`, `Pdf`, `Xlsx`, `PhotoStore` · helper `thai_date()` / `thai_month()` ใน `app/helpers.php` · ฝั่ง JS `utils/thaiDate.js`
 - ค่าตั้งค่า: `Setting::get()` / `put()` (cache) ค่าเริ่มต้นใน `Setting::DEFAULTS`

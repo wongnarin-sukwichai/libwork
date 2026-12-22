@@ -39,6 +39,7 @@ const devLogin = (role) => router.post(`/dev/login/${role}`);
                     <span class="px-1 text-xs text-sun-500">ทดสอบ</span>
                     <button type="button" class="btn h-9 bg-sun-500 px-3 text-sm text-black" @click="devLogin('admin')">admin</button>
                     <button type="button" class="btn h-9 bg-sun-500 px-3 text-sm text-black" @click="devLogin('staff')">staff</button>
+                    <button type="button" class="btn h-9 bg-sun-500 px-3 text-sm text-black" @click="devLogin('member')">member</button>
                 </div>
                 <Link v-if="user" href="/dashboard" class="btn bg-white text-ink hover:bg-soft">
                     <Icon name="house" :size="18" /> เข้าสู่หน้าของฉัน

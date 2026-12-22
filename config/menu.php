@@ -24,6 +24,7 @@ return [
             ['label' => 'ประวัติวันลา', 'href' => '/staff/leaves', 'icon' => 'history'],
             ['label' => 'ปฏิทิน', 'href' => '/calendar', 'icon' => 'calendar-days'],
             ['label' => 'สรุปภาพรวม', 'href' => '/staff/summary', 'icon' => 'chart-column'],
+            ['label' => 'สถิติ', 'href' => '/staff/stats', 'icon' => 'chart-pie'],
             ['label' => 'ตรวจสอบรายการ', 'href' => '/staff/close', 'icon' => 'list-checks'],
             ['label' => 'สะสมวันลา', 'href' => '/staff/carry-over', 'icon' => 'calculator'],
         ]],

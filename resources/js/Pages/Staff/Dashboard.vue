@@ -9,7 +9,7 @@ import EditAttendance from './EditAttendance.vue';
 import LeaveModal from '@/Components/LeaveModal.vue';
 import { thaiDate, isoDate } from '@/utils/thaiDate';
 import { url } from '@/utils/url';
-import { STATUS_TONES } from '@/utils/statusTones';
+import StatCard from '@/Components/StatCard.vue';
 
 // หน้าแรก HR: ตารางลงเวลาประจำวัน จัดกลุ่มตามกลุ่มงาน (หน้า 6 ใน mockup)
 const props = defineProps({ report: Object, monthClose: Object });
@@ -22,26 +22,26 @@ const shiftDay = (delta) => {
 };
 const isToday = computed(() => props.report.date === isoDate());
 
-// สีการ์ด = สี badge ของสถานะเดียวกันในตาราง (utils/statusTones.js)
+// การ์ดพื้นขาว แถบซ้ายสีเดียวกับ badge ของสถานะในตาราง (StatCard + utils/statusTones.js)
 // แท็บ OT แสดงเฉพาะคนที่มีรายการ OT จึงเหลือ 3 การ์ดที่มีความหมาย (สาย/ลา/ไม่ได้ลงเวลา เป็น 0 เสมอ)
 const stats = computed(() => props.report.type === 'ot' ? [
-    { label: 'มาปฏิบัติงาน (OT)', value: props.report.stats.present, cls: STATUS_TONES.ot },
-    { label: 'ล่วงเวลาพิเศษ', value: props.report.stats.special, cls: STATUS_TONES.special },
-    { label: 'ไม่ได้ลงเวลาออก', value: props.report.stats.no_out, cls: STATUS_TONES.bad },
+    { label: 'มาปฏิบัติงาน (OT)', value: props.report.stats.present, tone: 'ot' },
+    { label: 'ล่วงเวลาพิเศษ', value: props.report.stats.special, tone: 'special' },
+    { label: 'ไม่ได้ลงเวลาออก', value: props.report.stats.no_out, tone: 'bad' },
 ] : [
-    { label: 'บุคลากร', value: props.report.stats.total, cls: 'border border-line bg-white text-ink' },
-    { label: 'มาปฏิบัติงาน', value: props.report.stats.present, cls: STATUS_TONES.ok },
-    { label: 'สาย / ออกก่อน', value: props.report.stats.late, cls: STATUS_TONES.late },
-    { label: 'ลา', value: props.report.stats.leave, cls: STATUS_TONES.leave },
-    { label: 'ไปราชการ', value: props.report.stats.duty, cls: STATUS_TONES.duty },
-    { label: 'ไม่ได้ลงเวลาออก', value: props.report.stats.no_out, cls: STATUS_TONES.bad },
-    { label: 'ไม่ได้ลงเวลา', value: props.report.stats.absent, cls: STATUS_TONES.absent },
+    { label: 'บุคลากร', value: props.report.stats.total, tone: 'neutral' },
+    { label: 'มาปฏิบัติงาน', value: props.report.stats.present, tone: 'ok' },
+    { label: 'สาย / ออกก่อน', value: props.report.stats.late, tone: 'late' },
+    { label: 'ลา', value: props.report.stats.leave, tone: 'leave' },
+    { label: 'ไปราชการ', value: props.report.stats.duty, tone: 'duty' },
+    { label: 'ไม่ได้ลงเวลาออก', value: props.report.stats.no_out, tone: 'bad' },
+    { label: 'ไม่ได้ลงเวลา', value: props.report.stats.absent, tone: 'absent' },
 ]);
 
 const editing = ref(null);
 // บันทึกลา: { person } จากแถว หรือ {} จากปุ่มบนหัว (เลือกคนเอง) · วันที่ตั้งต้น = วันที่กำลังดู
 const leaving = ref(null);
-const canLeave = (r) => props.report.type !== 'ot' && !['leave', 'duty'].includes(r.tone);
+const canLeave = (r) => props.report.type !== 'ot' && !['leave', 'duty'].includes(r.tone) && (!r.check_in || r.tone === 'late');
 const photo = ref(null);
 const photoUrl = (row, kind) => url(`/photos/attendance/${row.attendance_id}/${kind}`);
 let n = 0;
@@ -75,10 +75,7 @@ const numbered = computed(() => {
         </div>
 
         <div class="grid gap-2.5" :class="report.type === 'ot' ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4 xl:grid-cols-7'">
-            <div v-for="s in stats" :key="s.label" class="rounded-[14px] px-3.5 py-3 shadow-card" :class="s.cls">
-                <div class="text-[13px]">{{ s.label }}</div>
-                <div class="text-2xl font-bold">{{ s.value }}</div>
-            </div>
+            <StatCard v-for="s in stats" :key="s.label" :label="s.label" :value="s.value" :tone="s.tone" big />
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2.5">
@@ -147,17 +144,25 @@ const numbered = computed(() => {
                             <td class="px-2.5 py-2">
                                 {{ r.hours ?? '—' }}<span v-if="r.special_hours" class="ml-1 font-semibold text-violet-700">+{{ r.special_hours }}</span>
                             </td>
-                            <td class="px-2.5 py-2"><StatusPill :tone="r.tone" :text="r.status" /></td>
+                            <td class="px-2.5 py-2">
+                                <StatusPill :tone="r.tone" :text="r.status" />
+                                <!-- บันทึกลาอยู่ใต้สถานะ (แยกจากปุ่มเพิ่มเวลา) เฉพาะคนที่ยังไม่มา หรือมาสาย (เช่นลาครึ่งเช้า) -->
+                                <button
+                                    v-if="canLeave(r)"
+                                    type="button"
+                                    class="mt-1 flex items-center gap-1 text-[13px] font-semibold text-navy-700 hover:underline"
+                                    @click="leaving = { person: { id: r.user_id, name: r.name } }"
+                                ><Icon name="calendar-check" :size="14" /> บันทึกลา</button>
+                            </td>
                             <td class="px-2.5 py-2 text-[13px] text-muted">
                                 {{ r.note }}
                                 <span v-if="r.manual" class="ml-1 rounded bg-soft px-1.5 text-xs">แก้โดย HR</span>
                                 <span v-if="r.offline" class="ml-1 rounded bg-sun-100 px-1.5 text-xs text-sun-800">ออฟไลน์</span>
                             </td>
                             <td class="px-2.5 py-2 text-right">
-                                <div class="flex justify-end gap-1.5">
-                                    <button v-if="canLeave(r)" type="button" class="btn-ghost h-8 px-2.5 text-[13px] text-navy-700" @click="leaving = { person: { id: r.user_id, name: r.name } }">บันทึกลา</button>
-                                    <button type="button" class="btn-outline h-8 px-3 text-[13px]" @click="editing = r">{{ r.attendance_id ? 'แก้ไข' : 'เพิ่มเวลา' }}</button>
-                                </div>
+                                <button type="button" class="btn-outline h-8 px-3 text-[13px]" @click="editing = r">
+                                    <Icon :name="r.attendance_id ? 'pencil' : 'clock'" :size="15" /> {{ r.attendance_id ? 'แก้ไขเวลา' : 'เพิ่มเวลา' }}
+                                </button>
                             </td>
                         </tr>
                     </tbody>

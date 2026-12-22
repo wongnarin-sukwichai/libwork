@@ -36,18 +36,14 @@ class SettingTest extends TestCase
         $this->assertTrue($dept->fresh()->is_active);
     }
 
-    public function test_at_least_one_login_method_must_stay_on(): void
+    public function test_general_settings_save(): void
     {
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->put('/admin/settings/general', [
-            'org_name' => 'หน่วยงาน', 'login_google' => false, 'login_password' => false, 'public_show_leave_type' => false,
-        ])->assertSessionHasErrors('login_google');
-
-        $this->actingAs($admin)->put('/admin/settings/general', [
-            'org_name' => 'หน่วยงานทดสอบ', 'login_google' => true, 'login_password' => true, 'public_show_leave_type' => false,
+            'org_name' => 'หน่วยงานทดสอบ', 'public_show_leave_type' => true,
         ])->assertSessionHasNoErrors();
         $this->assertSame('หน่วยงานทดสอบ', Setting::get('org_name'));
-        $this->assertTrue(Setting::get('login.password'));
+        $this->assertTrue(Setting::get('public_calendar.show_leave_type'));
     }
 }

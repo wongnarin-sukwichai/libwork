@@ -27,13 +27,11 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->full_name,
                     'first_name' => $user->first_name,
                     'email' => $user->email,
-                    'avatar' => $user->avatar,
                     'role' => $user->role,
                     'role_label' => $user::ROLE_LABELS[$user->role] ?? $user->role,
                 ] : null,
                 'menu' => $user ? $this->menu($user) : [],
             ],
-            'login' => fn () => $user ? null : \App\Http\Controllers\Auth\LoginController::options(),
             'flash' => fn () => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),

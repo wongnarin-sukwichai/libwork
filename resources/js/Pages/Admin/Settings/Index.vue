@@ -5,6 +5,7 @@ import Icon from '@/Components/Icon.vue';
 import Modal from '@/Components/Modal.vue';
 import HolidaysTab from './HolidaysTab.vue';
 import KioskTab from './KioskTab.vue';
+import ApiTab from './ApiTab.vue';
 import LeavePolicyTab from './LeavePolicyTab.vue';
 import SchedulesTab from './SchedulesTab.vue';
 import FadeSwap from '@/Components/FadeSwap.vue';
@@ -21,6 +22,7 @@ const props = defineProps({
     holidays: Array,
     leaveTypes: Array,
     policies: Array,
+    api: Object,
 });
 
 const tabs = [
@@ -32,7 +34,7 @@ const tabs = [
     { key: 'holidays', label: 'วันหยุด' },
     { key: 'leave', label: 'นโยบายการลา' },
     { key: 'mobile', label: 'ลงเวลาผ่านมือถือ', soon: 'เฟส 2b' },
-    { key: 'api', label: 'API token', soon: 'เฟส 5' },
+    { key: 'api', label: 'API token' },
 ];
 const active = ref(props.tab);
 const go = (key) => {
@@ -43,8 +45,6 @@ const go = (key) => {
 // ---------- ทั่วไป ----------
 const general = useForm({
     org_name: props.general.org_name,
-    login_google: props.general.login_google,
-    login_password: props.general.login_password,
     public_show_leave_type: props.general.public_show_leave_type,
     head_title: props.general.head_title ?? '',
     head_name: props.general.head_name ?? '',
@@ -137,18 +137,6 @@ const saveType = () => {
                 </div>
             </fieldset>
             <fieldset class="space-y-2.5">
-                <legend class="label">วิธีเข้าสู่ระบบ</legend>
-                <label class="flex items-start gap-2.5 text-[15px]">
-                    <input v-model="general.login_google" type="checkbox" class="mt-1 h-4 w-4 accent-navy-700">
-                    <span>Google <span v-if="!props.general.google_configured" class="text-sm text-red-700">(ยังไม่ได้ใส่ GOOGLE_CLIENT_ID ใน .env)</span></span>
-                </label>
-                <label class="flex items-start gap-2.5 text-[15px]">
-                    <input v-model="general.login_password" type="checkbox" class="mt-1 h-4 w-4 accent-navy-700">
-                    <span>อีเมลและรหัสผ่าน (สำรอง ใช้เมื่อ Google มีปัญหา)</span>
-                </label>
-                <p v-if="general.errors.login_google" class="field-error">{{ general.errors.login_google }}</p>
-            </fieldset>
-            <fieldset class="space-y-2.5">
                 <legend class="label">ปฏิทินหน้าแรก (ไม่ต้อง login)</legend>
                 <label class="flex items-start gap-2.5 text-[15px]">
                     <input v-model="general.public_show_leave_type" type="checkbox" class="mt-1 h-4 w-4 accent-navy-700">
@@ -234,6 +222,7 @@ const saveType = () => {
         <KioskTab v-else-if="active === 'kiosk'" :kiosk="kiosk" />
         <HolidaysTab v-else-if="active === 'holidays'" :holidays="holidays" />
         <LeavePolicyTab v-else-if="active === 'leave'" :leave-types="leaveTypes" :employment-types="employmentTypes" :policies="policies" />
+        <ApiTab v-else-if="active === 'api'" :api="api" />
 
         <div v-else class="card p-8 text-center">
             <p class="text-lg font-semibold">{{ tabs.find((t) => t.key === active)?.label }}</p>

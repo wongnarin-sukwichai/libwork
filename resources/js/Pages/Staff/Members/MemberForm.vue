@@ -27,6 +27,7 @@ const form = useForm({
     ot_eligible: m?.ot_eligible ?? false,
     mobile_checkin: m?.mobile_checkin ?? false,
     flex_time: m?.flex_time ?? false,
+    password: '',
 });
 
 const submit = () => {
@@ -62,15 +63,33 @@ const roles = [
             </div>
 
             <div class="sm:col-span-4">
-                <label for="f-email" class="label">อีเมล Google</label>
+                <label for="f-email" class="label">อีเมล (ใช้เข้าสู่ระบบ)</label>
                 <input id="f-email" v-model="form.email" type="email" class="input" placeholder="ชื่อ@msu.ac.th">
-                <p class="mt-1 text-xs text-muted">ใช้ login ด้วย Google · เว้นว่างได้ถ้าลงเวลาที่จอ kiosk อย่างเดียว</p>
+                <p class="mt-1 text-xs text-muted">เว้นว่างได้ถ้าลงเวลาที่จอ kiosk อย่างเดียว</p>
                 <p v-if="form.errors.email" class="field-error">{{ form.errors.email }}</p>
             </div>
             <div class="sm:col-span-2">
                 <label for="f-code" class="label">รหัสลงเวลา (kiosk)</label>
                 <input id="f-code" v-model="form.employee_code" class="input" inputmode="numeric">
                 <p v-if="form.errors.employee_code" class="field-error">{{ form.errors.employee_code }}</p>
+            </div>
+
+            <div class="sm:col-span-6">
+                <label for="f-password" class="label">{{ m?.has_password ? 'ตั้งรหัสผ่านใหม่' : 'ตั้งรหัสผ่าน' }}</label>
+                <input
+                    id="f-password"
+                    v-model="form.password"
+                    type="text"
+                    class="input"
+                    autocomplete="off"
+                    minlength="8"
+                    :placeholder="m?.has_password ? 'เว้นว่าง = ใช้รหัสเดิม' : m ? 'อย่างน้อย 8 ตัวอักษร' : 'เว้นว่าง = ใช้รหัสลงเวลาเป็นรหัสผ่าน'"
+                >
+                <p class="mt-1 text-xs text-muted">
+                    <template v-if="m?.has_password">ตั้งรหัสแล้ว · กรอกเมื่อผู้ใช้ลืมรหัส แล้วแจ้งรหัสใหม่ให้ผู้ใช้ไปเปลี่ยนเอง</template>
+                    <template v-else>ต้องมีอีเมลด้วยจึงจะเข้าสู่ระบบได้ · ผู้ใช้เปลี่ยนรหัสเองได้ภายหลัง (ไอคอนกุญแจท้ายเมนู)</template>
+                </p>
+                <p v-if="form.errors.password" class="field-error">{{ form.errors.password }}</p>
             </div>
 
             <div v-if="!m" class="sm:col-span-3">

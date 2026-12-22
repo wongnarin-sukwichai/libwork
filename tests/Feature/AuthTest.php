@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,17 +16,39 @@ class AuthTest extends TestCase
         $this->get('/login')->assertOk()->assertInertia(fn ($p) => $p->component('Home')->where('openLogin', true));
     }
 
-    public function test_password_login_is_closed_unless_enabled(): void
+    public function test_google_login_routes_are_gone(): void
+    {
+        $this->get('/auth/google/redirect')->assertNotFound();
+    }
+
+    public function test_wrong_password_and_user_without_password_cannot_login(): void
     {
         User::factory()->create(['email' => 'a@test.th', 'password' => 'secret']);
+        User::factory()->create(['email' => 'nopass@test.th', 'password' => null]);
 
-        $this->post('/login', ['email' => 'a@test.th', 'password' => 'secret'])->assertNotFound();
+        $this->post('/login', ['email' => 'a@test.th', 'password' => 'wrong'])->assertSessionHasErrors('email');
+        $this->post('/login', ['email' => 'nopass@test.th', 'password' => ''])->assertSessionHasErrors();
         $this->assertGuest();
+    }
+
+    public function test_user_changes_own_password(): void
+    {
+        $user = User::factory()->create(['email' => 'me@test.th', 'password' => 'old-secret']);
+
+        $this->actingAs($user)->put('/me/password', [
+            'current_password' => 'wrong', 'password' => 'new-secret-1', 'password_confirmation' => 'new-secret-1',
+        ])->assertSessionHasErrors('current_password');
+
+        $this->actingAs($user)->put('/me/password', [
+            'current_password' => 'old-secret', 'password' => 'new-secret-1', 'password_confirmation' => 'new-secret-1',
+        ])->assertSessionHasNoErrors();
+
+        $this->post('/logout');
+        $this->post('/login', ['email' => 'me@test.th', 'password' => 'new-secret-1'])->assertRedirect('/me');
     }
 
     public function test_password_login_sends_each_role_to_its_home(): void
     {
-        Setting::put('login.password', true);
         User::factory()->create(['email' => 'member@test.th', 'password' => 'secret']);
         User::factory()->staff()->create(['email' => 'hr@test.th', 'password' => 'secret']);
 
@@ -38,7 +59,6 @@ class AuthTest extends TestCase
 
     public function test_suspended_user_cannot_login_and_is_signed_out(): void
     {
-        Setting::put('login.password', true);
         $user = User::factory()->create(['email' => 'off@test.th', 'password' => 'secret', 'is_active' => false]);
 
         $this->post('/login', ['email' => 'off@test.th', 'password' => 'secret'])->assertSessionHasErrors('email');

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\Controller;
-use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,20 +20,12 @@ class LoginController extends Controller
         return $calendar->home(openLogin: true);
     }
 
-    /** ช่องทางเข้าสู่ระบบที่เปิดอยู่ (แชร์ให้ modal ผ่าน Inertia) */
-    public static function options(): array
-    {
-        return [
-            'google' => (bool) Setting::get('login.google') && filled(config('services.google.client_id')),
-            'password' => (bool) Setting::get('login.password') || app()->isLocal(),
-        ];
-    }
-
-    /** login ด้วยรหัสผ่านสำรอง (เปิดจากหน้าตั้งค่า หรือใช้ได้เสมอบนเครื่องพัฒนา) */
+    /**
+     * login ด้วยอีเมล + รหัสผ่านในฐานข้อมูล (วิธีเดียว · ระบบใช้ผ่าน http://IP:port จึงใช้ Google ไม่ได้)
+     * รหัสผ่าน admin ตั้งให้ในหน้าสมาชิก และผู้ใช้เปลี่ยนเองได้
+     */
     public function store(Request $request): RedirectResponse
     {
-        abort_unless(Setting::get('login.password') || app()->isLocal(), 404);
-
         $data = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
@@ -58,6 +49,24 @@ class LoginController extends Controller
         $user->forceFill(['last_login_at' => now()])->save();
 
         return redirect()->intended($user->homePath());
+    }
+
+    /** ผู้ใช้เปลี่ยนรหัสผ่านของตัวเอง (ต้องใส่รหัสเดิม) */
+    public function changePassword(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
+        ], [
+            'current_password.current_password' => 'รหัสผ่านเดิมไม่ถูกต้อง',
+            'password.min' => 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร',
+            'password.confirmed' => 'ยืนยันรหัสผ่านใหม่ไม่ตรงกัน',
+            'password.different' => 'รหัสผ่านใหม่ต้องไม่ซ้ำรหัสเดิม',
+        ]);
+
+        $request->user()->update(['password' => $data['password']]);
+
+        return back()->with('success', 'เปลี่ยนรหัสผ่านแล้ว');
     }
 
     public function destroy(Request $request): RedirectResponse

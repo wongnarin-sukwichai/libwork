@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Department;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class MemberTest extends TestCase
@@ -47,6 +48,24 @@ class MemberTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertSame('staff', $member->fresh()->role);
+    }
+
+    public function test_admin_sets_and_resets_password_blank_keeps_old(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = User::factory()->create(['email' => 'pw@test.th', 'password' => 'first-pass', 'department_id' => $this->a->id]);
+        $base = ['first_name' => $member->first_name, 'last_name' => $member->last_name, 'email' => 'pw@test.th', 'role' => 'member'];
+
+        $this->actingAs($admin)->put("/staff/members/{$member->id}", [...$base, 'password' => ''])->assertSessionHasNoErrors();
+        $this->assertTrue(Hash::check('first-pass', $member->fresh()->password));
+
+        $this->actingAs($admin)->put("/staff/members/{$member->id}", [...$base, 'password' => 'short'])->assertSessionHasErrors('password');
+
+        $this->actingAs($admin)->put("/staff/members/{$member->id}", [...$base, 'password' => 'reset-pass-1'])->assertSessionHasNoErrors();
+        $this->assertTrue(Hash::check('reset-pass-1', $member->fresh()->password));
+
+        // ไม่มีอีเมล = ตั้งรหัสไม่ได้
+        $this->actingAs($admin)->put("/staff/members/{$member->id}", [...$base, 'email' => '', 'password' => 'reset-pass-2'])->assertSessionHasErrors('password');
     }
 
     public function test_members_module_is_admin_only(): void

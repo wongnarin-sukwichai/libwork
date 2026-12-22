@@ -26,8 +26,6 @@ class Setting extends Model
     /** ค่าเริ่มต้นเมื่อยังไม่เคยบันทึก */
     public const DEFAULTS = [
         'org_name' => 'สำนักวิทยบริการ มหาวิทยาลัยมหาสารคาม',
-        'login.google' => true,
-        'login.password' => false,
         'checkin.kiosk' => true,
         'checkin.mobile' => false,
         'kiosk.auth_url' => null,

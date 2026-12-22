@@ -24,12 +24,12 @@ class User extends Authenticatable
     ];
 
     protected $fillable = [
-        'employee_code', 'prefix', 'first_name', 'last_name', 'email', 'google_id', 'avatar', 'password',
+        'employee_code', 'prefix', 'first_name', 'last_name', 'email', 'password',
         'role', 'employment_type_id', 'department_id', 'position', 'start_date', 'end_date',
         'ot_eligible', 'mobile_checkin', 'flex_time', 'is_active', 'last_login_at', 'legacy_id',
     ];
 
-    protected $hidden = ['password', 'remember_token', 'google_id'];
+    protected $hidden = ['password', 'remember_token'];
 
     protected $appends = ['full_name'];
 
@@ -65,6 +65,11 @@ class User extends Authenticatable
     public function departmentAssignments(): HasMany
     {
         return $this->hasMany(DepartmentAssignment::class)->orderByDesc('effective_from')->orderByDesc('id');
+    }
+
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class);
     }
 
     public function isAdmin(): bool

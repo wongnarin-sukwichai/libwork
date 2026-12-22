@@ -6,7 +6,7 @@ import Icon from '@/Components/Icon.vue';
 import SummaryCharts from '@/Components/charts/SummaryCharts.vue';
 import { thaiDate, isoDate } from '@/utils/thaiDate';
 import { url } from '@/utils/url';
-import { STATUS_TONES } from '@/utils/statusTones';
+import StatCard from '@/Components/StatCard.vue';
 
 // สรุปภาพรวมการมาปฏิบัติงานและการลา ทุกคน ช่วงวันที่อิสระ (เช่น ทั้งปีงบประมาณ) · จัดกลุ่มตามกลุ่มงาน
 const props = defineProps({ report: Object });
@@ -37,14 +37,14 @@ const leaveCols = computed(() => Object.entries(props.report.leave_columns));
 const leaveAll = computed(() => t.value.leave_total);
 
 const stats = computed(() => [
-    { label: 'บุคลากร', value: `${props.report.people} คน`, cls: 'border border-line bg-white text-ink' },
-    { label: 'วันทำการ', value: `${props.report.workdays} วัน`, cls: 'border border-line bg-white text-ink' },
-    { label: 'มาปฏิบัติงาน', value: `${t.value.present} วัน`, cls: STATUS_TONES.ok },
-    { label: 'สาย', value: `${t.value.late_count} ครั้ง`, cls: STATUS_TONES.late },
-    { label: 'ไม่ลงเวลา', value: `${t.value.absent} วัน`, cls: STATUS_TONES.absent },
-    { label: 'ลา', value: `${fmt(leaveAll.value)} วัน`, cls: STATUS_TONES.leave },
-    { label: 'ไปราชการ', value: `${fmt(t.value.leave.duty)} วัน`, cls: STATUS_TONES.duty },
-    { label: 'OT', value: `${t.value.ot ?? '0:00'} ชม.`, cls: STATUS_TONES.ot },
+    { label: 'บุคลากร', value: props.report.people, unit: 'คน', tone: 'neutral' },
+    { label: 'วันทำการ', value: props.report.workdays, unit: 'วัน', tone: 'neutral' },
+    { label: 'มาปฏิบัติงาน', value: t.value.present, unit: 'วัน', tone: 'ok' },
+    { label: 'สาย', value: t.value.late_count, unit: 'ครั้ง', tone: 'late' },
+    { label: 'ไม่ลงเวลา', value: t.value.absent, unit: 'วัน', tone: 'absent' },
+    { label: 'ลา', value: fmt(leaveAll.value), unit: 'วัน', tone: 'leave' },
+    { label: 'ไปราชการ', value: fmt(t.value.leave.duty), unit: 'วัน', tone: 'duty' },
+    { label: 'OT', value: t.value.ot ?? '0:00', unit: 'ชม.', tone: 'ot' },
 ]);
 
 // 0 แสดงเป็นขีดจาง ๆ ให้ตัวเลขที่มีค่าเด่นขึ้น
@@ -94,10 +94,7 @@ const numbered = computed(() => {
         </section>
 
         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8">
-            <div v-for="s in stats" :key="s.label" class="rounded-[14px] px-3.5 py-3 shadow-card" :class="s.cls">
-                <div class="text-[13px]">{{ s.label }}</div>
-                <div class="text-xl font-bold">{{ s.value }}</div>
-            </div>
+            <StatCard v-for="s in stats" :key="s.label" :label="s.label" :value="s.value" :unit="s.unit" :tone="s.tone" />
         </div>
 
         <div class="flex w-fit gap-1 rounded-xl border border-line bg-white p-1" role="tablist">

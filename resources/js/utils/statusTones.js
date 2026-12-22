@@ -10,3 +10,16 @@ export const STATUS_TONES = {
     special: 'bg-violet-100 text-violet-900', // ล่วงเวลาพิเศษ (ม่วง = สีประจำล่วงเวลาพิเศษ)
     neutral: 'bg-[#F2F4F7] text-[#52606D]',
 };
+
+// สีแถบซ้ายของการ์ดตัวเลข (Components/StatCard.vue) โทนเดียวกับ badge ด้านบน
+export const STATUS_BARS = {
+    ok: '#1baf7a',
+    late: '#eb6834',
+    bad: '#f87171',
+    absent: '#b91c1c',
+    leave: '#2a78d6',
+    duty: '#eda100',
+    ot: '#0f766e',
+    special: '#6d28d9',
+    neutral: '#8a97b5',
+};

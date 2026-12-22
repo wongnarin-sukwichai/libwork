@@ -4,6 +4,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import AppMark from '@/Components/AppMark.vue';
 import FlashToast from '@/Components/FlashToast.vue';
 import Icon from '@/Components/Icon.vue';
+import PasswordModal from '@/Components/PasswordModal.vue';
 import { stripBase } from '@/utils/url';
 
 // layout หลักหลัง login: sidebar สีขาว เมนูที่เลือกอยู่สีน้ำเงิน (ธีม A3)
@@ -11,6 +12,7 @@ const page = usePage();
 const user = computed(() => page.props.auth.user);
 const menu = computed(() => page.props.auth.menu);
 const drawer = ref(false);
+const changingPassword = ref(false);
 
 const currentPath = computed(() => stripBase(page.url.split('?')[0]));
 const isActive = (href) => {
@@ -69,12 +71,14 @@ const logout = () => router.post('/logout');
 
             <div class="mt-auto pt-6">
                 <div class="flex items-center gap-2.5 rounded-xl bg-page p-3">
-                    <img v-if="user.avatar" :src="user.avatar" alt="" class="h-9 w-9 rounded-full object-cover" referrerpolicy="no-referrer">
-                    <div v-else class="flex h-9 w-9 items-center justify-center rounded-full bg-navy-700 text-sm font-bold text-white">{{ initials }}</div>
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-700 text-sm font-bold text-white">{{ initials }}</div>
                     <div class="min-w-0 flex-1 text-[13px] leading-snug">
                         <div class="truncate font-semibold">{{ user.name }}</div>
                         <div class="text-muted">{{ user.role_label }}</div>
                     </div>
+                    <button type="button" class="btn-ghost h-9 px-2" aria-label="เปลี่ยนรหัสผ่าน" title="เปลี่ยนรหัสผ่าน" @click="changingPassword = true">
+                        <Icon name="key-round" :size="18" />
+                    </button>
                     <button type="button" class="btn-ghost h-9 px-2" aria-label="ออกจากระบบ" title="ออกจากระบบ" @click="logout">
                         <Icon name="log-out" :size="18" />
                     </button>
@@ -86,6 +90,7 @@ const logout = () => router.post('/logout');
             <slot />
         </main>
 
+        <PasswordModal v-if="changingPassword" @close="changingPassword = false" />
         <FlashToast />
     </div>
 </template>

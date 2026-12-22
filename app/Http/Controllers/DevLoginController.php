@@ -17,9 +17,15 @@ class DevLoginController extends Controller
     {
         abort_unless(app()->isLocal(), 404);
 
-        $user = User::query()->where('role', $role)->where('is_active', true)->orderBy('id')->first()
-            ?? User::query()->create([
-                'first_name' => $role === 'admin' ? 'ผู้ดูแล' : 'เจ้าหน้าที่',
+        // member: เลือกคนที่มีข้อมูลลงเวลามากที่สุดใน 60 วัน จะได้เห็นหน้าที่มีข้อมูลจริง
+        $user = $role === 'member'
+            ? User::query()->where('role', 'member')->where('is_active', true)
+                ->withCount(['attendances' => fn ($q) => $q->whereDate('work_date', '>=', now()->subDays(60))])
+                ->orderByDesc('attendances_count')->orderBy('id')->first()
+            : User::query()->where('role', $role)->where('is_active', true)->orderBy('id')->first();
+
+        $user ??= User::query()->create([
+                'first_name' => ['admin' => 'ผู้ดูแล', 'staff' => 'เจ้าหน้าที่', 'member' => 'บุคลากร'][$role],
                 'last_name' => 'ทดสอบ',
                 'email' => "{$role}@libwork.test",
                 'role' => $role,

@@ -28,15 +28,6 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-    // Google OAuth (Socialite) · callback: {APP_URL}/auth/google/callback
-    'google' => [
-        'client_id' => env('GOOGLE_CLIENT_ID'),
-        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect' => env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),
-        // จำกัดโดเมนอีเมล (เว้นว่าง = ไม่จำกัด แต่ยังต้องเป็นอีเมลที่ admin เพิ่มไว้)
-        'allowed_domain' => env('GOOGLE_ALLOWED_DOMAIN'),
-    ],
-
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

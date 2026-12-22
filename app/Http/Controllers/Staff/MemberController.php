@@ -55,7 +55,7 @@ class MemberController extends Controller
                 'last_name' => $u->last_name,
                 'full_name' => $u->full_name,
                 'email' => $u->email,
-                'avatar' => $u->avatar,
+                'has_password' => filled($u->password),
                 'role' => $u->role,
                 'department_id' => $u->department_id,
                 'department' => $u->department?->name,
@@ -177,9 +177,22 @@ class MemberController extends Controller
             'ot_eligible' => ['boolean'],
             'mobile_checkin' => ['boolean'],
             'flex_time' => ['boolean'],
+            // admin ตั้ง/รีเซ็ตรหัสผ่านให้ (เว้นว่าง = ไม่เปลี่ยน) · ต้องมีอีเมลจึงจะ login ได้
+            'password' => ['nullable', 'string', 'min:8'],
+        ], [
+            'password.min' => 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร',
         ]);
 
         $data['email'] = isset($data['email']) ? strtolower($data['email']) : null;
+        if (blank($data['password'] ?? null)) {
+            unset($data['password']);
+            // สมาชิกใหม่: รหัสผ่านตั้งต้น = รหัสลงเวลา (ผู้ใช้เปลี่ยนเองภายหลัง)
+            if (! $member && filled($data['employee_code'] ?? null)) {
+                $data['password'] = $data['employee_code'];
+            }
+        } elseif (! $data['email']) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['password' => 'ต้องกรอกอีเมลก่อน จึงจะตั้งรหัสผ่านได้']);
+        }
 
         // staff กำหนดได้แค่ member และแก้ข้อมูล admin/staff คนอื่นไม่ได้
         if (! $isAdmin) {

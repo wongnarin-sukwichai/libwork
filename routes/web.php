@@ -10,7 +10,6 @@ use App\Http\Controllers\Staff\ReportController;
 use App\Http\Controllers\Staff\SummaryController;
 use App\Http\Controllers\Admin\ScheduleController;
 use App\Http\Controllers\Admin\SettingController;
-use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\KioskController;
 use App\Http\Controllers\MeController;
@@ -36,14 +35,12 @@ Route::prefix('kiosk/api')->group(function () {
 
 // [DEV ONLY] ทางลัดเข้าระบบเป็น admin/staff สำหรับทดสอบบน local — ลบออกก่อนขึ้น host
 if (app()->isLocal()) {
-    Route::post('/dev/login/{role}', \App\Http\Controllers\DevLoginController::class)->whereIn('role', ['admin', 'staff']);
+    Route::post('/dev/login/{role}', \App\Http\Controllers\DevLoginController::class)->whereIn('role', ['admin', 'staff', 'member']);
 }
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:20,1');
-    Route::get('/auth/google/redirect', [GoogleController::class, 'redirect'])->name('google.redirect');
-    Route::get('/auth/google/callback', [GoogleController::class, 'callback']);
 });
 
 Route::middleware('auth')->group(function () {
@@ -62,6 +59,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/leave', [MeController::class, 'leave']);
         Route::post('/leave/inquiries', [MeController::class, 'inquire']);
     });
+    Route::put('/me/password', [LoginController::class, 'changePassword'])->middleware('throttle:10,1');
 
     // staff + admin
     Route::prefix('staff')->middleware('role:admin,staff')->group(function () {
@@ -73,6 +71,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/daily.xlsx', [ReportController::class, 'dailyExcel']);
         Route::get('/reports/person.pdf', [ReportController::class, 'personPdf']);
         Route::get('/reports/person.xlsx', [ReportController::class, 'personExcel']);
+        Route::get('/stats', [\App\Http\Controllers\StatsController::class, 'page']);
         Route::get('/summary', [SummaryController::class, 'index']);
         Route::get('/reports/summary.pdf', [SummaryController::class, 'pdf']);
         Route::get('/reports/summary.xlsx', [SummaryController::class, 'excel']);
@@ -126,7 +125,10 @@ Route::middleware('auth')->group(function () {
         Route::put('/settings/leave-types/{type}', [LeaveSettingController::class, 'updateType']);
         Route::put('/settings/leave-policies', [LeaveSettingController::class, 'savePolicies']);
 
-        Route::put('/settings/kiosk', [KioskDeviceController::class, 'settings']);
+        Route::post('/settings/api-token', [SettingController::class, 'generateToken']);
+        Route::delete('/settings/api-token', [SettingController::class, 'revokeToken']);
+
+        Route::put('/settings/kiosk',[KioskDeviceController::class, 'settings']);
         Route::post('/settings/kiosk-devices', [KioskDeviceController::class, 'store']);
         Route::post('/settings/kiosk-devices/{device}/reissue', [KioskDeviceController::class, 'reissue']);
         Route::post('/settings/kiosk-devices/{device}/toggle', [KioskDeviceController::class, 'toggle']);

@@ -13,6 +13,7 @@ use App\Models\Schedule;
 use App\Models\Setting;
 use App\Models\SpecialDay;
 use App\Models\User;
+use App\Support\ApiToken;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,12 +32,9 @@ class SettingController extends Controller
             'tab' => $request->query('tab', 'general'),
             'general' => [
                 'org_name' => Setting::get('org_name'),
-                'login_google' => (bool) Setting::get('login.google'),
-                'login_password' => (bool) Setting::get('login.password'),
                 'public_show_leave_type' => (bool) Setting::get('public_calendar.show_leave_type'),
                 'head_title' => Setting::get('report.head_title'),
                 'head_name' => Setting::get('report.head_name'),
-                'google_configured' => filled(config('services.google.client_id')),
             ],
             'departments' => Department::query()->ordered()->withCount(['users' => fn ($q) => $q->where('is_active', true)])->get(),
             'employmentTypes' => EmploymentType::query()->ordered()->withCount('users')->get(),
@@ -55,6 +53,11 @@ class SettingController extends Controller
                 ->map(fn ($h) => ['id' => $h->id, 'date' => $h->date->toDateString(), 'name' => $h->name]),
             'leaveTypes' => LeaveType::query()->ordered()->get(),
             'policies' => LeavePolicy::query()->get(['employment_type_id', 'leave_type_id', 'days_per_year', 'min_service_months', 'max_total_days', 'max_total_days_10y']),
+            'api' => [
+                ...ApiToken::info(),
+                'new_token' => $request->session()->get('api_token'),
+                'endpoint' => url('/api/stats/summary'),
+            ],
             'kiosk' => [
                 'enabled' => (bool) Setting::get('checkin.kiosk'),
                 'auth_url' => Setting::get('kiosk.auth_url'),
@@ -76,8 +79,6 @@ class SettingController extends Controller
     {
         $data = $request->validate([
             'org_name' => ['required', 'string', 'max:191'],
-            'login_google' => ['boolean'],
-            'login_password' => ['boolean'],
             'public_show_leave_type' => ['boolean'],
             'head_title' => ['nullable', 'string', 'max:191'],
             'head_name' => ['nullable', 'string', 'max:191'],
@@ -86,16 +87,25 @@ class SettingController extends Controller
         Setting::put('report.head_title', $data['head_title'] ?? Setting::DEFAULTS['report.head_title']);
         Setting::put('report.head_name', $data['head_name'] ?? null);
 
-        if (! $data['login_google'] && ! $data['login_password']) {
-            return back()->withErrors(['login_google' => 'ต้องเปิดวิธีเข้าสู่ระบบอย่างน้อยหนึ่งวิธี']);
-        }
-
         Setting::put('org_name', $data['org_name']);
-        Setting::put('login.google', $data['login_google']);
-        Setting::put('login.password', $data['login_password']);
         Setting::put('public_calendar.show_leave_type', $data['public_show_leave_type']);
 
         return back()->with('success', 'บันทึกการตั้งค่าแล้ว');
+    }
+
+    /** สร้าง token API สถิติใหม่ (อันเก่าใช้ไม่ได้ทันที) · ตัว token ส่งกลับไปแสดงครั้งเดียว */
+    public function generateToken(): RedirectResponse
+    {
+        $plain = ApiToken::generate();
+
+        return back()->with('api_token', $plain)->with('success', 'สร้าง token ใหม่แล้ว · คัดลอกเก็บไว้ จะแสดงครั้งเดียว');
+    }
+
+    public function revokeToken(): RedirectResponse
+    {
+        ApiToken::revoke();
+
+        return back()->with('success', 'ยกเลิก token แล้ว ระบบอื่นดึงข้อมูลไม่ได้จนกว่าจะสร้างใหม่');
     }
 
     public function storeDepartment(Request $request): RedirectResponse

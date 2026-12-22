@@ -84,7 +84,7 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h1 class="text-[26px] font-bold">สมาชิก</h1>
-                <p class="text-[15px] text-muted">{{ total }} คน · เข้าระบบด้วย Google ได้เฉพาะอีเมลในรายการนี้</p>
+                <p class="text-[15px] text-muted">{{ total }} คน · เข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่ตั้งในหน้านี้</p>
             </div>
             <div class="flex flex-wrap gap-2">
                 <button v-if="selected.length" type="button" class="btn-navy" @click="moving = selectedMembers">
@@ -127,7 +127,7 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                     <thead>
                         <tr class="bg-navy-700 text-left text-white">
                             <th class="w-10 px-3 py-3"><input type="checkbox" class="h-4 w-4 accent-sun-500" :checked="allOnPage" aria-label="เลือกทั้งหมดในหน้านี้" @change="toggleAll"></th>
-                            <th class="px-2 py-3 font-semibold">ชื่อ / อีเมล Google</th>
+                            <th class="px-2 py-3 font-semibold">ชื่อ / อีเมล</th>
                             <th class="px-2 py-3 font-semibold">รหัส</th>
                             <th class="px-2 py-3 font-semibold">ประเภท</th>
                             <th class="px-2 py-3 font-semibold">สิทธิ์</th>
@@ -149,11 +149,13 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                             <td class="px-3 py-2.5"><input v-model="selected" type="checkbox" :value="m.id" class="h-4 w-4 accent-navy-700" :aria-label="`เลือก ${m.full_name}`"></td>
                             <td class="px-2 py-2.5">
                                 <div class="flex items-center gap-2.5">
-                                    <img v-if="m.avatar" :src="m.avatar" alt="" class="h-[34px] w-[34px] rounded-full object-cover" referrerpolicy="no-referrer">
-                                    <div v-else class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-soft-2 text-[13px] font-bold text-navy-700">{{ m.first_name.slice(0, 2) }}</div>
+                                    <div class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-soft-2 text-[13px] font-bold text-navy-700">{{ m.first_name.slice(0, 2) }}</div>
                                     <div>
                                         <div class="font-semibold">{{ m.full_name }}<span v-if="m.flex_time" class="pill ml-1.5 bg-soft-2 text-xs text-navy-700">เวลายืดหยุ่น</span></div>
-                                        <div class="text-xs text-muted">{{ m.email ?? 'ไม่มีอีเมล (ลงเวลาที่ kiosk อย่างเดียว)' }}</div>
+                                        <div class="text-xs text-muted">
+                                            {{ m.email ?? 'ไม่มีอีเมล (ลงเวลาที่ kiosk อย่างเดียว)' }}
+                                            <span v-if="m.email && !m.has_password" class="pill ml-1 bg-orange-100 text-xs text-orange-800">ยังไม่ตั้งรหัสผ่าน</span>
+                                        </div>
                                     </div>
                                 </div>
                             </td>

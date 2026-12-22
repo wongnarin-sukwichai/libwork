@@ -3,7 +3,7 @@
 import {
     ArrowDown, ArrowUp, Building2, Calculator, CalendarCheck, CalendarDays, ChartColumn, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck,
     Clock, FilePen, History, House, ListChecks, LogIn, LogOut, Menu, Pencil, Plus, Search, Settings,
-    ShieldCheck, Upload, UserCheck, UserMinus, UserSearch, Users, X, ArrowRightLeft, IdCard,
+    ShieldCheck, Upload, UserCheck, UserMinus, UserSearch, Users, X, ArrowRightLeft, IdCard, KeyRound, ChartPie, Copy,
 } from 'lucide-vue-next';
 
 const icons = {
@@ -17,6 +17,8 @@ const icons = {
     'circle-alert': CircleAlert,
     'circle-check': CircleCheck,
     'chart-column': ChartColumn,
+    'chart-pie': ChartPie,
+    copy: Copy,
     check: Check,
     'chevron-left': ChevronLeft,
     'chevron-right': ChevronRight,
@@ -25,6 +27,7 @@ const icons = {
     history: History,
     house: House,
     'id-card': IdCard,
+    'key-round': KeyRound,
     'list-checks': ListChecks,
     'log-in': LogIn,
     'log-out': LogOut,

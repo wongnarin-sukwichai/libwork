@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Department;
 use App\Models\EmploymentType;
-use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -33,14 +32,6 @@ class DatabaseSeeder extends Seeder
             Department::query()->create(['name' => 'สำนักงานเลขานุการ', 'sort_order' => 1]);
         }
 
-        $email = strtolower((string) env('ADMIN_EMAIL', 'admin@libwork.test'));
-        User::query()->firstOrCreate(['email' => $email], [
-            'first_name' => 'ผู้ดูแล',
-            'last_name' => 'ระบบ',
-            'role' => 'admin',
-            'password' => env('ADMIN_PASSWORD', 'password'),
-            'department_id' => Department::query()->ordered()->value('id'),
-            'is_active' => true,
-        ]);
+        $this->call(AdminSeeder::class);
     }
 }
