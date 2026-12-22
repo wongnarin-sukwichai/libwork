@@ -88,6 +88,7 @@ class MeController extends Controller
                     'id' => $r->id, 'type' => $r->leaveType->name, 'category' => $r->leaveType->category,
                     'start_date' => $r->start_date->toDateString(), 'end_date' => $r->end_date->toDateString(),
                     'half_label' => $r->halfLabel(), 'days' => $r->days, 'reason' => $r->reason, 'has_attachment' => (bool) $r->attachment,
+                    'attachment_url' => $r->attachment_url,
                 ]),
             'adjustments' => $confirmed ? LeaveAdjustment::query()->with(['balance.leaveType:id,name', 'creator:id,prefix,first_name,last_name'])
                 ->whereIn('leave_balance_id', $balances->pluck('id'))->latest()->get()->map(fn ($a) => [

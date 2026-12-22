@@ -94,6 +94,7 @@
 
 ### วันลา
 - `holidays` (`Holiday::map()` cache) · `leave_types` (category leave|duty, counts_quota, carry_over) · `leave_policies` (ตามประเภทบุคลากร) · `leave_records` (soft delete) · `leave_balances` (draft|confirmed, `system_carried_over` เทียบค่าที่ HR แก้) · `leave_adjustments` (member เห็น) · `leave_inquiries`
+- แนบเอกสารใบลาได้ 2 แบบ (ไม่บังคับทั้งคู่): ไฟล์ (`attachment`, PDF/JPG/PNG ≤ 5 MB, private) และ/หรือลิงก์ (`attachment_url`, เพิ่ม 22 ธ.ค. 2569, รับเฉพาะ http/https ≤ 500 ตัว) · แสดงในประวัติวันลาและหน้า member · คู่มือเตือนให้แชร์ Drive เฉพาะคนในมหาวิทยาลัย
 - `LeaveService::draftYear()` ยกยอดเฉพาะเมื่อปีก่อนมี `leave_balances` จริง และไม่ทับค่าที่ HR แก้/ยืนยันแล้ว · ลาคร่อมปีงบต้องแยกรายการ · ลาเกินสิทธิ์ต้องติ๊กยืนยัน · ลาซ้อนวันไม่ได้
 
 ### รายงานและปิดงวด

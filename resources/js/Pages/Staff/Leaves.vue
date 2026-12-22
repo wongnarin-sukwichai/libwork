@@ -24,6 +24,7 @@ const blank = () => ({
     half_day: '',
     reason: '',
     attachment: null,
+    attachment_url: '',
     allow_over: false,
 });
 const form = useForm(blank());
@@ -72,7 +73,7 @@ const submit = () => {
 
 const edit = (r) => {
     editing.value = r;
-    Object.assign(form, { user_id: r.user_id, leave_type_id: r.leave_type_id, start_date: r.start_date, end_date: r.end_date, half_day: r.half_day ?? '', reason: r.reason ?? '', attachment: null, allow_over: false });
+    Object.assign(form, { user_id: r.user_id, leave_type_id: r.leave_type_id, start_date: r.start_date, end_date: r.end_date, half_day: r.half_day ?? '', reason: r.reason ?? '', attachment: null, attachment_url: r.attachment_url ?? '', allow_over: false });
     window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 const cancelEdit = () => {
@@ -147,6 +148,11 @@ const typeClass = (c) => (c === 'duty' ? 'bg-sun-100 text-sun-800' : 'bg-soft-2 
                     <input id="file" type="file" accept=".pdf,.jpg,.jpeg,.png" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-soft file:px-3 file:py-2" @input="form.attachment = $event.target.files[0]">
                     <p v-if="form.errors.attachment" class="field-error">{{ form.errors.attachment }}</p>
                 </div>
+                <div>
+                    <label for="file-url" class="label">หรือแนบลิงก์เอกสาร (ถ้ามี) · เช่น Google Drive</label>
+                    <input id="file-url" v-model="form.attachment_url" type="url" class="input" placeholder="https://" maxlength="500">
+                    <p v-if="form.errors.attachment_url" class="field-error">{{ form.errors.attachment_url }}</p>
+                </div>
 
                 <div v-if="days !== null" class="space-y-1 rounded-xl bg-soft px-4 py-3 text-sm">
                     <div><b>นับเป็น {{ days }} วันทำการ</b> (ไม่รวมเสาร์-อาทิตย์และวันหยุด)</div>
@@ -184,6 +190,7 @@ const typeClass = (c) => (c === 'duty' ? 'bg-sun-100 text-sun-800' : 'bg-soft-2 
                             <div class="text-muted">{{ range(r) }} · {{ r.half_label ?? `${r.days} วัน` }}<span v-if="r.reason"> · {{ r.reason }}</span></div>
                         </div>
                         <a v-if="r.has_attachment" :href="url(`/leave-attachments/${r.id}`)" target="_blank" class="btn-ghost h-8 px-2 text-xs" aria-label="ไฟล์แนบ">ไฟล์</a>
+                        <a v-if="r.attachment_url" :href="r.attachment_url" target="_blank" rel="noopener noreferrer" class="btn-ghost h-8 px-2 text-xs" aria-label="ลิงก์เอกสาร">ลิงก์</a>
                         <button type="button" class="btn-ghost h-8 px-2" :aria-label="`แก้ไข ${r.name}`" @click="edit(r)"><Icon name="pencil" :size="16" /></button>
                         <button type="button" class="btn-ghost h-8 px-2" :aria-label="`ลบ ${r.name}`" @click="remove(r)"><Icon name="x" :size="16" /></button>
                     </div>

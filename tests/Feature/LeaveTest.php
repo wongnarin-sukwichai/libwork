@@ -65,6 +65,20 @@ class LeaveTest extends TestCase
         $this->assertSame(6.0, $vac['remaining']);
     }
 
+    public function test_attachment_link_is_optional_and_only_http(): void
+    {
+        $base = ['user_id' => $this->member->id, 'leave_type_id' => $this->type('sick'), 'start_date' => '2026-11-24', 'end_date' => '2026-11-24'];
+
+        $this->actingAs($this->staff)->post('/staff/leaves', $base + ['attachment_url' => 'javascript:alert(1)'])->assertSessionHasErrors('attachment_url');
+        $this->post('/staff/leaves', $base + ['attachment_url' => 'https://drive.google.com/file/d/abc/view'])->assertSessionHasNoErrors();
+        $record = LeaveRecord::query()->sole();
+        $this->assertSame('https://drive.google.com/file/d/abc/view', $record->attachment_url);
+
+        // แก้ไขแล้วเว้นว่าง = ลบลิงก์ออก
+        $this->post("/staff/leaves/{$record->id}", $base + ['attachment_url' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($record->fresh()->attachment_url);
+    }
+
     public function test_overlap_over_quota_and_cross_fiscal_year_are_rejected(): void
     {
         $base = ['user_id' => $this->member->id, 'leave_type_id' => $this->type('vacation')];

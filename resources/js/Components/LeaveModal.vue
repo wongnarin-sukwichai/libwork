@@ -25,6 +25,7 @@ const form = useForm({
     half_day: '',
     reason: '',
     attachment: null,
+    attachment_url: '',
     allow_over: false,
     stay: 1,
 });
@@ -125,6 +126,11 @@ const submit = () => form
                 <label for="lm-file" class="label">แนบไฟล์ (ถ้ามี) · PDF/JPG/PNG ไม่เกิน 5 MB</label>
                 <input id="lm-file" type="file" accept=".pdf,.jpg,.jpeg,.png" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-soft file:px-3 file:py-2" @input="form.attachment = $event.target.files[0]">
                 <p v-if="form.errors.attachment" class="field-error">{{ form.errors.attachment }}</p>
+            </div>
+            <div>
+                <label for="lm-url" class="label">หรือแนบลิงก์เอกสาร (ถ้ามี) · เช่น Google Drive</label>
+                <input id="lm-url" v-model="form.attachment_url" type="url" class="input" placeholder="https://" maxlength="500">
+                <p v-if="form.errors.attachment_url" class="field-error">{{ form.errors.attachment_url }}</p>
             </div>
 
             <div v-if="days !== null" class="space-y-1 rounded-xl bg-soft px-4 py-3 text-sm">

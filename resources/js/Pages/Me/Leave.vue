@@ -88,7 +88,10 @@ const fmt = (n) => (Number.isInteger(n) ? n : n.toFixed(1));
                             <td class="whitespace-nowrap px-2 py-2.5">{{ range(r) }}</td>
                             <td class="px-2 py-2.5">{{ r.half_label ?? `${fmt(r.days)} วัน` }}</td>
                             <td class="px-2 py-2.5 text-muted">{{ r.reason ?? '—' }}</td>
-                            <td class="px-2 py-2.5 text-right"><a v-if="r.has_attachment" :href="url(`/leave-attachments/${r.id}`)" target="_blank" class="text-sm underline">ไฟล์แนบ</a></td>
+                            <td class="whitespace-nowrap px-2 py-2.5 text-right">
+                                <a v-if="r.has_attachment" :href="url(`/leave-attachments/${r.id}`)" target="_blank" class="text-sm underline">ไฟล์แนบ</a>
+                                <a v-if="r.attachment_url" :href="r.attachment_url" target="_blank" rel="noopener noreferrer" class="ml-3 text-sm underline">ลิงก์เอกสาร</a>
+                            </td>
                         </tr>
                     </tbody>
                 </table>

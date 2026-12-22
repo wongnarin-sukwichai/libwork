@@ -131,8 +131,14 @@ class LeaveController extends Controller
             'half_day' => ['nullable', Rule::in(['am', 'pm'])],
             'reason' => ['nullable', 'string', 'max:255'],
             'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            // ลิงก์เอกสาร (ไม่บังคับ) รับเฉพาะ http/https กันลิงก์ javascript: ที่กดแล้วรันสคริปต์
+            'attachment_url' => ['nullable', 'url:http,https', 'max:500'],
             'allow_over' => ['boolean'],
-        ], ['end_date.after_or_equal' => 'วันสิ้นสุดต้องไม่ก่อนวันเริ่ม']);
+        ], [
+            'end_date.after_or_equal' => 'วันสิ้นสุดต้องไม่ก่อนวันเริ่ม',
+            'attachment_url.url' => 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://',
+            'attachment_url.max' => 'ลิงก์ยาวเกิน 500 ตัวอักษร',
+        ]);
 
         MonthClose::assertOpen($data['start_date'], 'start_date');
         MonthClose::assertOpen($data['end_date'], 'end_date');
@@ -200,6 +206,7 @@ class LeaveController extends Controller
             'days' => $r->days,
             'reason' => $r->reason,
             'has_attachment' => (bool) $r->attachment,
+            'attachment_url' => $r->attachment_url,
             'by' => $r->creator?->full_name,
         ];
     }
