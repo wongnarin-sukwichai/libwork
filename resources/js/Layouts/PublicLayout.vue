@@ -18,9 +18,6 @@ const closeLogin = () => {
     // ปิดแล้วถ้ายังอยู่ที่ /login ให้ URL กลับเป็นหน้าแรก (กดรีเฟรชจะได้ไม่เด้ง modal อีก)
     if (stripBase(window.location.pathname) === '/login') router.get('/', {}, { replace: true, preserveScroll: true });
 };
-
-// [DEV ONLY] ทางลัดเข้าระบบเป็น admin/staff (แสดงเฉพาะ APP_ENV=local) — ลบออกก่อนขึ้น host
-const devLogin = (role) => router.post(`/dev/login/${role}`);
 </script>
 
 <template>
@@ -34,13 +31,6 @@ const devLogin = (role) => router.post(`/dev/login/${role}`);
                 </div>
             </Link>
             <div class="flex flex-wrap items-center gap-2">
-                <!-- [DEV ONLY] ทางลัดทดสอบ — ลบออกก่อนขึ้น host -->
-                <div v-if="page.props.app.dev_login" class="flex items-center gap-1.5 rounded-xl border border-dashed border-sun-500/70 px-2 py-1">
-                    <span class="px-1 text-xs text-sun-500">ทดสอบ</span>
-                    <button type="button" class="btn h-9 bg-sun-500 px-3 text-sm text-black" @click="devLogin('admin')">admin</button>
-                    <button type="button" class="btn h-9 bg-sun-500 px-3 text-sm text-black" @click="devLogin('staff')">staff</button>
-                    <button type="button" class="btn h-9 bg-sun-500 px-3 text-sm text-black" @click="devLogin('member')">member</button>
-                </div>
                 <Link v-if="user" href="/dashboard" class="btn bg-white text-ink hover:bg-soft">
                     <Icon name="house" :size="18" /> เข้าสู่หน้าของฉัน
                 </Link>

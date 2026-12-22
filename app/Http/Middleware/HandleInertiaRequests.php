@@ -19,7 +19,6 @@ class HandleInertiaRequests extends Middleware
             'app' => fn () => [
                 'name' => config('app.name'),
                 'org' => Setting::get('org_name'),
-                'dev_login' => app()->isLocal(), // [DEV ONLY] ปุ่มทางลัดทดสอบ
             ],
             'auth' => fn () => [
                 'user' => $user ? [

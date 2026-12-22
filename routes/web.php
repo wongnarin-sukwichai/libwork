@@ -33,11 +33,6 @@ Route::prefix('kiosk/api')->group(function () {
     });
 });
 
-// [DEV ONLY] ทางลัดเข้าระบบเป็น admin/staff สำหรับทดสอบบน local — ลบออกก่อนขึ้น host
-if (app()->isLocal()) {
-    Route::post('/dev/login/{role}', \App\Http\Controllers\DevLoginController::class)->whereIn('role', ['admin', 'staff', 'member']);
-}
-
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:20,1');

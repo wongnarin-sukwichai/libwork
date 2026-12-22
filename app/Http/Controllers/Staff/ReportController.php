@@ -55,7 +55,7 @@ class ReportController extends Controller
         return Xlsx::download(
             "รายงานประจำวัน-{$date}".($type === 'ot' ? '-OT' : '').'.xlsx',
             [Setting::get('org_name'), 'รายงานการลงเวลาปฏิบัติงานประจำวัน'.($type === 'ot' ? ' (ล่วงเวลา)' : ''), thai_date($date, false, true)],
-            ['ที่', 'ชื่อ-สกุล', 'เข้า', 'ออก', 'ชม.', 'OT พิเศษ', 'สถานะ', 'หมายเหตุ'],
+            ['ที่', 'ชื่อ-สกุล', 'เข้า', 'ออก', 'ชม. สะสม', 'OT พิเศษ', 'สถานะ', 'หมายเหตุ'],
             $rows,
         );
     }

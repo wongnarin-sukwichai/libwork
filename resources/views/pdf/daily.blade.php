@@ -43,7 +43,7 @@
             <th style="width: 5%;">ที่</th><th style="width: 24%;">ชื่อ-สกุล</th>
             @if ($photos)<th style="width: 6%;">รูป</th>@endif<th style="width: 8%;">เข้า</th>
             @if ($photos)<th style="width: 6%;">รูป</th>@endif<th style="width: 8%;">ออก</th>
-            <th style="width: 7%;">ชม.</th><th style="width: 22%;">สถานะ</th><th style="width: 14%;">หมายเหตุ</th>
+            <th style="width: 9%;">ชม. สะสม</th><th style="width: 20%;">สถานะ</th><th style="width: 14%;">หมายเหตุ</th>
         </tr></thead>
         <tbody>
             <tr class="group"><td colspan="{{ $photos ? 9 : 7 }}">{{ $g['name'] }} <span>· {{ $g['summary'] }}</span></td></tr>
