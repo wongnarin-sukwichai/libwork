@@ -49,10 +49,12 @@ class AuthTest extends TestCase
 
     public function test_password_login_sends_each_role_to_its_home(): void
     {
-        User::factory()->create(['email' => 'member@test.th', 'password' => 'secret']);
+        User::factory()->create(['email' => 'member@test.th', 'password' => 'secret', 'first_name' => 'สมใจ']);
         User::factory()->staff()->create(['email' => 'hr@test.th', 'password' => 'secret']);
 
-        $this->post('/login', ['email' => 'MEMBER@test.th', 'password' => 'secret'])->assertRedirect('/me');
+        $this->post('/login', ['email' => 'MEMBER@test.th', 'password' => 'secret'])
+            ->assertRedirect('/me')
+            ->assertSessionHas('success', 'เข้าสู่ระบบแล้ว ยินดีต้อนรับคุณสมใจ');
         $this->post('/logout');
         $this->post('/login', ['email' => 'hr@test.th', 'password' => 'secret'])->assertRedirect('/staff');
     }

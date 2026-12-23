@@ -48,7 +48,8 @@ class LoginController extends Controller
         $user = Auth::user();
         $user->forceFill(['last_login_at' => now()])->save();
 
-        return redirect()->intended($user->homePath());
+        return redirect()->intended($user->homePath())
+            ->with('success', 'เข้าสู่ระบบแล้ว ยินดีต้อนรับคุณ'.$user->first_name);
     }
 
     /** ผู้ใช้เปลี่ยนรหัสผ่านของตัวเอง (ต้องใส่รหัสเดิม) */
