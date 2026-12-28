@@ -131,19 +131,18 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                             <th class="px-2 py-3 font-semibold">รหัส</th>
                             <th class="px-2 py-3 font-semibold">ประเภท</th>
                             <th class="px-2 py-3 font-semibold">สิทธิ์</th>
-                            <th class="px-2 py-3 text-center font-semibold">OT</th>
                             <th class="px-2 py-3 text-center font-semibold">มือถือ</th>
                             <th class="px-2 py-3 font-semibold">สถานะ</th>
                             <th class="px-2 py-3"><span class="sr-only">จัดการ</span></th>
                         </tr>
                     </thead>
                     <tbody v-if="!members.data.length">
-                        <tr><td colspan="9" class="px-4 py-10 text-center text-muted">ไม่พบสมาชิก</td></tr>
+                        <tr><td colspan="8" class="px-4 py-10 text-center text-muted">ไม่พบสมาชิก</td></tr>
                     </tbody>
                     <!-- จัดกลุ่มตามกลุ่มงานเหมือนหน้ารายวัน (ข้อมูลเรียงตามลำดับกลุ่มงานมาจาก server) -->
                     <tbody v-for="g in groups" :key="g.key">
                         <tr class="bg-soft-2">
-                            <td colspan="9" class="px-3 py-2 font-bold">{{ g.name }} <span v-if="g.total !== null" class="text-[13px] font-medium text-muted">· {{ g.total }} คน</span></td>
+                            <td colspan="8" class="px-3 py-2 font-bold">{{ g.name }} <span v-if="g.total !== null" class="text-[13px] font-medium text-muted">· {{ g.total }} คน</span></td>
                         </tr>
                         <tr v-for="m in g.rows" :key="m.id" class="border-b border-soft" :class="{ 'bg-page': selected.includes(m.id) }">
                             <td class="px-3 py-2.5"><input v-model="selected" type="checkbox" :value="m.id" class="h-4 w-4 accent-navy-700" :aria-label="`เลือก ${m.full_name}`"></td>
@@ -165,7 +164,6 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                                 <div v-if="m.end_date" class="text-xs">ถึง {{ thaiDate(m.end_date, { short: true }) }}</div>
                             </td>
                             <td class="px-2 py-2.5"><span class="pill" :class="roleClass[m.role]">{{ m.role }}</span></td>
-                            <td class="px-2 py-2.5 text-center font-bold" :class="m.ot_eligible ? 'text-green-800' : 'text-navy-300'">{{ m.ot_eligible ? '✓' : '—' }}</td>
                             <td class="px-2 py-2.5 text-center font-bold" :class="m.mobile_checkin ? 'text-green-800' : 'text-navy-300'">{{ m.mobile_checkin ? '✓' : '—' }}</td>
                             <td class="px-2 py-2.5"><span class="pill" :class="status(m)[1]">{{ status(m)[0] }}</span></td>
                             <td class="px-2 py-2.5">

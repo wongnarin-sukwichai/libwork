@@ -29,14 +29,10 @@ class AttendanceService
             return self::fail('งวดของวันนี้ปิดแล้ว', 'กรุณาติดต่อ HR');
         }
 
-        if ($type === 'ot' && ! $user->ot_eligible) {
-            return self::fail('ไม่มีสิทธิ์ลงเวลา OT', 'กรุณาติดต่อ HR');
-        }
-
         $schedule = ScheduleResolver::for($type, $date);
         if (! $schedule) {
             return $type === 'normal'
-                ? self::fail('วันนี้เป็นวันหยุด', 'ถ้าปฏิบัติงานล่วงเวลา กรุณาใช้ปุ่ม OT')
+                ? self::fail('วันนี้เป็นวันหยุด', 'ถ้าปฏิบัติงานล่วงเวลา กรุณาใช้ปุ่ม OT หรือเครื่องลงเวลา OT')
                 : self::fail('ยังไม่ได้ตั้งรูปแบบเวลา OT ของวันนี้', 'กรุณาติดต่อ HR');
         }
 
@@ -46,7 +42,9 @@ class AttendanceService
 
         if ($isIn) {
             if ($attendance->check_in_at && $attendance->check_in_at->lessThanOrEqualTo($at)) {
-                return self::fail('ลงเวลาเข้าไว้แล้ว', 'เมื่อ '.$attendance->check_in_at->format('H:i').' น.', $attendance);
+                $outLabel = $type === 'ot' ? 'ออก OT' : 'ลงเวลาออก';
+
+                return self::fail('ลงเวลาเข้าไว้แล้ว', 'เมื่อ '.$attendance->check_in_at->format('H:i')." น. · ถ้าจะกลับ ให้กดปุ่ม {$outLabel} ก่อน แล้วกรอกรหัสอีกครั้ง", $attendance);
             }
             $attendance->fill(['check_in_at' => $at, 'check_in_source' => $source, 'check_in_photo' => $photo ?? $attendance->check_in_photo]);
         } else {

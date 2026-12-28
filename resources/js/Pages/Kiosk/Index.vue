@@ -5,7 +5,13 @@ import { url } from '@/utils/url';
 import { useKiosk } from './useKiosk';
 import { THAI_DAYS, THAI_MONTHS } from '@/utils/thaiDate';
 
-// จอลงเวลากลาง (แบบ C3): แถบหัวน้ำเงิน พื้นขาว ปุ่มเข้าเหลือง ปุ่มออกดำ การ์ดล่าสุดเทาอ่อน
+// จอลงเวลากลาง (แบบ C3): แถบหัวน้ำเงิน พื้นขาว เข้า = น้ำเงิน ออก = เหลือง การ์ดล่าสุดขาว
+// เลือกเข้า/ออกแล้วค้างไว้ คนถัดไปกรอกรหัสแล้วกด Enter ได้เลย (ตกลงกับผู้ใช้ 2026-12-28)
+// ===== ปรับความจางของพื้นหลังที่นี่ (แก้แล้วต้อง npm run build) =====
+// in / out = ความเข้มตอนลงเวลาเข้า / ออก (0 = ขาวล้วน, เลขมาก = สีเข้มขึ้น) · width = สีกินพื้นที่จากขอบขวากี่ % ของจอ
+const BG = { in: 7, out: 4, width: 50 };
+const bgStyle = (rgb, strength) => ({ background: `linear-gradient(to left, rgb(${rgb} / ${strength}%), transparent ${BG.width}%)` });
+
 const props = defineProps({
     enabled: Boolean,
     authUrl: { type: String, default: null },
@@ -63,22 +69,56 @@ const result = ref(null);
 let resultTimer;
 const focusCode = () => nextTick(() => codeInput.value?.focus());
 
-async function doPunch(action) {
-    if (busy.value) return;
-    if (!code.value.trim()) {
+const canPunch = computed(() => props.enabled && k.enabled.value);
+
+// ---------- เข้า/ออก ที่ค้างอยู่ ----------
+const ACTIONS = [
+    { key: 'in', type: 'normal', label: 'ลงเวลาเข้า', out: false },
+    { key: 'out', type: 'normal', label: 'ลงเวลาออก', out: true },
+    { key: 'ot_in', type: 'ot', label: 'เข้า OT', out: false },
+    { key: 'ot_out', type: 'ot', label: 'ออก OT', out: true },
+];
+const actions = computed(() => ACTIONS.filter((a) => k.mode.value === 'both' || a.type === k.mode.value));
+const selected = ref(actions.value[0].key);
+const current = computed(() => actions.value.find((a) => a.key === selected.value) ?? actions.value[0]);
+// ปุ่มที่เลือก = สีเต็ม · ปุ่มที่ไม่ได้เลือก = สีจางของตัวเอง
+const tone = (a, on) => {
+    if (a.out) return on ? 'bg-sun-500 text-black shadow-sun' : 'bg-[#FFF6D6] text-[#6B4E00] hover:bg-[#FFEFBF]';
+    return on ? 'bg-navy-700 text-white shadow-card' : 'bg-[#E8EEF9] text-navy-700 hover:bg-[#DCE5F6]';
+};
+const punchPanel = ref(null);
+function select(key) {
+    const changed = key !== current.value.key;
+    selected.value = key;
+    result.value = null;
+    focusCode();
+    // fade ปุ่ม + ช่องรหัสให้เห็นชัดว่าเปลี่ยนแล้ว (แบบเดียวกับเปลี่ยนเมนู) · ระหว่าง fade พิมพ์รหัสได้ตามปกติ
+    if (changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        punchPanel.value?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+    }
+}
+// กลับเป็น "เข้า" เมื่อขึ้นวันใหม่ หรือ admin เปลี่ยนแบบของเครื่อง (เปิดหน้าใหม่เริ่มที่ "เข้า" อยู่แล้ว)
+watch([() => k.now.value.toDateString(), k.mode], () => (selected.value = actions.value[0].key));
+
+async function doPunch() {
+    if (busy.value || !canPunch.value) return;
+    clearTimeout(resultTimer);
+    const employeeCode = code.value.trim();
+    const action = current.value;
+    if (!employeeCode) {
         result.value = { ok: false, message: 'กรุณากรอกรหัสบุคลากร' };
-        return focusCode();
+    } else {
+        busy.value = true;
+        code.value = ''; // ล้างทันที คนถัดไปพิมพ์ต่อได้ระหว่างรอผล
+        try {
+            const r = await k.punch(employeeCode, action.key, capture());
+            result.value = r.queued ? { ...r, message: `${action.label} · ${r.message}` } : r;
+        } finally {
+            busy.value = false;
+        }
     }
-    busy.value = true;
-    try {
-        result.value = await k.punch(code.value.trim(), action, capture());
-    } finally {
-        busy.value = false;
-        code.value = '';
-        focusCode();
-        clearTimeout(resultTimer);
-        resultTimer = setTimeout(() => (result.value = null), 6000);
-    }
+    focusCode();
+    resultTimer = setTimeout(() => (result.value = null), 6000);
 }
 
 // ---------- ลงทะเบียนเครื่อง ----------
@@ -96,23 +136,21 @@ async function registerDevice() {
         setupBusy.value = false;
     }
 }
-
-const actions = [
-    { key: 'in', label: 'ลงเวลาเข้า', cls: 'h-[76px] bg-sun-500 text-black text-2xl shadow-sun hover:bg-sun-600' },
-    { key: 'out', label: 'ลงเวลาออก', cls: 'h-[76px] bg-black text-white text-2xl shadow-card hover:bg-neutral-800' },
-    { key: 'ot_in', label: 'เข้า OT', cls: 'h-[60px] border-2 border-navy-700 bg-white text-navy-700 text-[19px]' },
-    { key: 'ot_out', label: 'ออก OT', cls: 'h-[60px] border-2 border-navy-700 bg-white text-navy-700 text-[19px]' },
-];
 </script>
 
 <template>
     <Head title="จอลงเวลา" />
-    <div class="flex min-h-screen flex-col bg-white text-ink">
+    <div class="relative isolate flex min-h-screen flex-col bg-white text-ink">
+        <!-- พื้นหลังไล่สีจางจากขวาไปซ้ายตามปุ่มที่เลือก ปรับความจางที่ BG ด้านบน (2 ชั้นสลับ opacity เพราะ gradient ทำ transition ตรง ๆ ไม่ได้) -->
+        <template v-if="k.token.value">
+            <div class="absolute inset-0 -z-10 transition-opacity duration-500 motion-reduce:transition-none" :style="bgStyle('47 111 222', BG.in)" :class="current.out ? 'opacity-0' : 'opacity-100'" aria-hidden="true" />
+            <div class="absolute inset-0 -z-10 transition-opacity duration-500 motion-reduce:transition-none" :style="bgStyle('245 183 0', BG.out)" :class="current.out ? 'opacity-100' : 'opacity-0'" aria-hidden="true" />
+        </template>
         <header class="flex flex-wrap items-center justify-between gap-3 bg-navy-700 px-6 py-4 text-white shadow-[0_4px_16px_rgba(15,30,58,0.18)] lg:px-10">
             <div class="flex items-center gap-3.5">
                 <img :src="url('/img/logos/library.png')" alt="MSU Library" class="h-12 w-auto">
                 <div class="border-l border-white/25 pl-3.5">
-                    <div class="text-[21px] font-bold">ระบบลงเวลาปฏิบัติงาน</div>
+                    <div class="text-[21px] font-bold">{{ k.token.value && k.mode.value === 'ot' ? 'เครื่องลงเวลา OT' : 'ระบบลงเวลาปฏิบัติงาน' }}</div>
                     <div class="text-sm text-navy-300">{{ $page.props.app.org }}</div>
                 </div>
             </div>
@@ -140,7 +178,7 @@ const actions = [
         </div>
 
         <template v-else>
-            <main class="grid flex-1 gap-9 px-6 py-6 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:px-10">
+            <main @click="focusCode" class="grid flex-1 gap-9 px-6 py-5 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:px-10">
                 <div class="flex flex-col gap-4">
                     <div class="relative flex h-[420px] items-center justify-center overflow-hidden rounded-[20px] border border-line bg-soft">
                         <video ref="video" autoplay muted playsinline class="absolute inset-0 h-full w-full -scale-x-100 object-cover" :class="{ hidden: !cameraReady }" />
@@ -151,22 +189,29 @@ const actions = [
                         <div class="absolute bottom-4 rounded-full bg-white/85 px-3 py-1 text-[15px] text-muted">กรุณาให้ใบหน้าอยู่ในกรอบ</div>
                     </div>
 
-                    <div
-                        v-if="result"
-                        role="status"
-                        class="flex items-center gap-3.5 rounded-2xl px-5 py-4"
-                        :class="result.ok ? (result.queued ? 'bg-orange-50 text-orange-900' : 'bg-green-50 text-green-900') : 'bg-red-50 text-red-900'"
+                    <Transition
+                        enter-active-class="transition duration-300 motion-reduce:transition-none"
+                        enter-from-class="opacity-0 translate-y-1"
+                        leave-active-class="transition duration-300 motion-reduce:transition-none"
+                        leave-to-class="opacity-0"
                     >
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10" />
-                            <path v-if="result.ok" d="M7 12.5l3.2 3L17 9" />
-                            <path v-else d="M15 9l-6 6M9 9l6 6" />
-                        </svg>
-                        <div>
-                            <div class="text-lg font-bold"><span v-if="result.name">{{ result.name }} — </span>{{ result.message }}</div>
-                            <div v-if="result.detail" class="text-sm">{{ result.detail }}</div>
+                        <div
+                            v-if="result"
+                            role="status"
+                            class="flex items-center gap-3.5 rounded-2xl px-5 py-4"
+                            :class="result.ok ? (result.queued ? 'bg-orange-50 text-orange-900' : 'bg-green-50 text-green-900') : 'bg-red-50 text-red-900'"
+                        >
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10" />
+                                <path v-if="result.ok" d="M7 12.5l3.2 3L17 9" />
+                                <path v-else d="M15 9l-6 6M9 9l6 6" />
+                            </svg>
+                            <div>
+                                <div class="text-lg font-bold"><span v-if="result.name">{{ result.name }} — </span>{{ result.message }}</div>
+                                <div v-if="result.detail" class="text-sm">{{ result.detail }}</div>
+                            </div>
                         </div>
-                    </div>
+                    </Transition>
                 </div>
 
                 <div class="flex flex-col gap-[18px]">
@@ -175,37 +220,42 @@ const actions = [
                         <div class="text-[96px] font-bold leading-[1.05] tracking-wide" aria-live="off">{{ clockHm }}<span class="text-sun-500">:{{ clockS }}</span></div>
                         <div v-if="k.today.value" class="text-muted">{{ k.today.value }}</div>
                     </div>
-                    <form class="flex flex-col gap-2" @submit.prevent="doPunch('in')">
-                        <label for="code" class="text-base text-muted">รหัสบุคลากร</label>
-                        <input
-                            id="code"
-                            ref="codeInput"
-                            v-model="code"
-                            inputmode="numeric"
-                            autocomplete="off"
-                            autofocus
-                            class="h-16 rounded-[14px] border-2 border-navy-700 bg-white px-5 text-[32px] tracking-[0.15em] text-ink outline-none focus:ring-4 focus:ring-navy-700/15"
-                        >
-                    </form>
-                    <div class="grid grid-cols-2 gap-3">
-                        <button
-                            v-for="a in actions"
-                            :key="a.key"
-                            type="button"
-                            class="rounded-[14px] font-bold transition disabled:opacity-60"
-                            :class="a.cls"
-                            :disabled="busy || !props.enabled || !k.enabled.value"
-                            @click="doPunch(a.key)"
-                        >{{ a.label }}</button>
+                    <p v-if="k.mode.value === 'normal' && !k.workday.value" class="rounded-xl bg-orange-50 px-4 py-3 text-lg font-bold text-orange-900">วันนี้วันหยุด กรุณาใช้เครื่องลงเวลา OT</p>
+                    <div ref="punchPanel" class="flex flex-col gap-[18px]">
+                        <div class="grid grid-cols-2 gap-3" role="group" aria-label="เลือกประเภทการลงเวลา">
+                            <button
+                                v-for="a in actions"
+                                :key="a.key"
+                                type="button"
+                                class="rounded-[14px] text-2xl font-bold disabled:opacity-60"
+                                :class="[actions.length > 2 ? 'h-[60px]' : 'h-[76px]', tone(a, a.key === current.key)]"
+                                :aria-pressed="a.key === current.key"
+                                :disabled="busy || !canPunch"
+                                @click="select(a.key)"
+                            >{{ a.label }}</button>
+                        </div>
+                        <form class="flex flex-col gap-2" @submit.prevent="doPunch">
+                            <label for="code" class="text-base text-muted">รหัสบุคลากร</label>
+                            <input
+                                id="code"
+                                ref="codeInput"
+                                v-model="code"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                autofocus
+                                class="h-[76px] rounded-[14px] border-4 bg-white px-5 text-[36px] tracking-[0.15em] text-ink outline-none focus:ring-4"
+                                :class="current.out ? 'border-sun-500 focus:ring-sun-500/25' : 'border-navy-700 focus:ring-navy-700/15'"
+                            >
+                        </form>
                     </div>
-                    <p v-if="!props.enabled || !k.enabled.value" class="rounded-xl bg-red-50 px-4 py-3 text-red-800">ปิดการลงเวลาที่จอกลางชั่วคราว</p>
-                    <p v-else class="text-sm text-muted">กดปุ่มแล้วระบบจะถ่ายรูปอัตโนมัติ · ปุ่ม OT ใช้ได้เฉพาะผู้มีสิทธิ์ OT</p>
+                    <p v-if="!canPunch" class="rounded-xl bg-red-50 px-4 py-3 text-red-800">ปิดการลงเวลาที่จอกลางชั่วคราว</p>
+                    <p v-else class="text-sm text-muted">กรอกรหัสแล้วกด Enter ระบบจะถ่ายรูปอัตโนมัติ</p>
                 </div>
             </main>
 
             <footer class="flex flex-wrap items-center gap-3 px-6 pb-6 lg:px-10">
-                <div class="text-sm text-muted">ล่าสุด</div>
-                <div v-for="(r, i) in k.recent.value" :key="i" class="flex items-center gap-2.5 rounded-xl bg-[#F2F4F7] px-3.5 py-2 text-[#1F2933]">
+                <div class="rounded-full bg-navy-700 px-3.5 py-1 text-sm font-bold text-white">ล่าสุด</div>
+                <div v-for="(r, i) in k.recent.value" :key="i" class="flex items-center gap-2.5 rounded-xl border border-line bg-white px-3.5 py-2 text-[#1F2933]">
                     <div class="flex h-8 w-8 items-center justify-center rounded-full bg-sun-500 text-sm font-bold text-black">{{ r.initials }}</div>
                     <div class="text-sm leading-tight"><div>{{ r.name }}</div><div class="text-[#52606D]">{{ r.text }}</div></div>
                 </div>

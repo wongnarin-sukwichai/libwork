@@ -7,7 +7,12 @@ use Illuminate\Support\Str;
 
 class KioskDevice extends Model
 {
-    protected $fillable = ['name', 'setup_code', 'setup_expires_at', 'token_hash', 'registered_at', 'last_seen_at', 'last_ip', 'is_active', 'created_by'];
+    /** ใช้ลงเวลาแบบใด: เวลาปกติ / OT / ทั้งสองแบบ */
+    public const MODES = ['normal', 'ot', 'both'];
+
+    protected $attributes = ['mode' => 'both'];
+
+    protected $fillable = ['name', 'mode', 'setup_code', 'setup_expires_at', 'token_hash', 'registered_at', 'last_seen_at', 'last_ip', 'is_active', 'created_by'];
 
     protected $hidden = ['token_hash'];
 

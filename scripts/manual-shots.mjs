@@ -292,10 +292,8 @@ const SHOTS = {
         pad: 0,
         marks: [
             { n: 1, sel: 'div', text: 'พร้อมใช้งาน', last: true },
-            { n: 2, sel: '#code', at: 'tr' },
-            { n: 3, sel: 'button', text: 'ลงเวลาเข้า' },
-            { n: 4, sel: 'button', text: 'ลงเวลาออก' },
-            { n: 5, sel: 'button', text: 'เข้า OT' },
+            { n: 2, sel: 'button', text: 'ลงเวลาเข้า' },
+            { n: 3, sel: '#code', at: 'tr' },
         ],
     },
 
@@ -329,8 +327,7 @@ const SHOTS = {
             { n: 3, sel: '#f-password', at: 'left' },
             { n: 4, sel: '#f-end', at: 'tr' },
             { n: 5, sel: '#f-role', at: 'left' },
-            { n: 6, sel: '[role=dialog] label', text: 'มีสิทธิ์ลง OT', at: 'left' },
-            { n: 7, sel: '[role=dialog] button[type=submit]' },
+            { n: 6, sel: '[role=dialog] button[type=submit]' },
         ],
     },
     'member-move': {
@@ -384,10 +381,11 @@ const SHOTS = {
         pad: 44,
         marks: [
             { n: 1, sel: 'main input[placeholder*="จอกลาง"]', at: 'left' },
-            { n: 2, sel: 'main button', text: 'เพิ่มเครื่อง' },
-            { n: 3, sel: 'main tbody tr' },
-            { n: 4, sel: 'main label', text: 'เปิดการลงเวลาที่จอกลาง', at: 'left' },
-            { n: 5, sel: 'main h2, main h3', text: 'ติดตั้งเครื่อง', card: true },
+            { n: 2, sel: '#k-mode' },
+            { n: 3, sel: 'main button', text: 'เพิ่มเครื่อง' },
+            { n: 4, sel: 'main tbody tr' },
+            { n: 5, sel: 'main label', text: 'เปิดการลงเวลาที่จอกลาง', at: 'left' },
+            { n: 6, sel: 'main h2, main h3', text: 'ติดตั้งเครื่อง', card: true },
         ],
     },
     'settings-holidays': {
@@ -429,7 +427,7 @@ const tinker = (php) => {
 // ชื่อและรหัสลงเวลาของบุคลากรจริง (ไม่รวมผู้ใช้ตัวอย่าง) ไว้เบลอ
 const people = () => tinker("echo json_encode(App\\Models\\User::query()->where(fn($q)=>$q->where('email','not like','mock%@libwork.test')->orWhereNull('email'))->get()->map(fn($u)=>['name'=>trim($u->first_name.' '.$u->last_name),'code'=>(string)$u->employee_code]));");
 // เครื่อง kiosk ตัวอย่าง: ลงทะเบียนใหม่ทุกครั้งเพื่อได้ token
-const kioskToken = () => tinker("$d = App\\Models\\KioskDevice::query()->firstOrCreate(['name'=>'จอชั้น 1 (ตัวอย่าง)'],['is_active'=>true]); $d->forceFill(['is_active'=>true,'last_seen_at'=>now()])->save(); echo json_encode($d->register());");
+const kioskToken = () => tinker("$d = App\\Models\\KioskDevice::query()->firstOrCreate(['name'=>'จอชั้น 1 (ตัวอย่าง)'],['is_active'=>true]); $d->forceFill(['is_active'=>true,'mode'=>'normal','last_seen_at'=>now()])->save(); echo json_encode($d->register());");
 
 // ---------- ตัวช่วยบนหน้า ----------
 /** เบลอชื่อ อีเมล รหัสลงเวลาจริงทุกจุด + รูป/อักษรย่อในแถวเดียวกัน · เปลี่ยน localhost เป็นที่อยู่จริง */

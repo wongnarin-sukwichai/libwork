@@ -7,17 +7,30 @@ use App\Models\KioskDevice;
 use App\Models\Setting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /** เครื่องจอกลาง: เพิ่มเครื่องแล้วได้รหัสลงทะเบียน (ใช้ครั้งเดียว ภายใน 24 ชม.) */
 class KioskDeviceController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:100']]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'mode' => ['sometimes', 'required', Rule::in(KioskDevice::MODES)],
+        ]);
         $device = KioskDevice::query()->create($data + ['created_by' => $request->user()->id]);
         $code = $device->issueSetupCode();
 
         return back()->with('success', "เพิ่มเครื่อง {$device->name} แล้ว · รหัสลงทะเบียน {$code}");
+    }
+
+    /** เปลี่ยนแบบการลงเวลาของเครื่อง — จอเปลี่ยนตามเองภายใน 30 วินาที ไม่ต้องลงทะเบียนใหม่ */
+    public function update(Request $request, KioskDevice $device): RedirectResponse
+    {
+        $device->update($request->validate(['mode' => ['required', Rule::in(KioskDevice::MODES)]]));
+        $label = ['normal' => 'เวลาปกติ', 'ot' => 'OT', 'both' => 'ทั้งสองแบบ'][$device->mode];
+
+        return back()->with('success', "{$device->name} ใช้ลงเวลา: {$label}");
     }
 
     /** ออกรหัสใหม่ (เช่น เปลี่ยนเครื่อง/ล้างเบราว์เซอร์) — token เดิมใช้ไม่ได้ทันที */

@@ -98,12 +98,9 @@ class KioskTest extends TestCase
         $this->punch(['employee_code' => '6501', 'action' => 'in'])->assertStatus(422)->assertJsonPath('message', 'วันนี้เป็นวันหยุด');
     }
 
-    public function test_ot_requires_eligibility_and_special_day_splits_hours(): void
+    public function test_anyone_can_punch_ot_and_special_day_splits_hours(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-19 16:25:00'));
-        $this->punch(['employee_code' => '6501', 'action' => 'ot_in'])->assertStatus(422)->assertJsonPath('message', 'ไม่มีสิทธิ์ลงเวลา OT');
-
-        $this->user->update(['ot_eligible' => true]);
         SpecialDay::query()->create(['date' => '2026-11-19', 'schedule_id' => Schedule::query()->where('applies_to', 'special')->value('id')]);
         $this->punch(['employee_code' => '6501', 'action' => 'ot_in'])->assertOk();
         $this->travelTo(CarbonImmutable::parse('2026-11-19 22:03:00'));
@@ -171,5 +168,37 @@ class KioskTest extends TestCase
         $this->actingAs($this->user)->get("/photos/attendance/{$a->id}/in")->assertOk();
         $this->actingAs(User::factory()->create())->get("/photos/attendance/{$a->id}/in")->assertForbidden();
         $this->actingAs(User::factory()->staff()->create())->get("/photos/attendance/{$a->id}/in")->assertOk();
+    }
+
+    public function test_admin_sets_device_mode_and_status_reports_it(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-19 08:00:00'));
+        $device = KioskDevice::query()->firstOrFail();
+        $status = fn () => $this->withHeader('X-Kiosk-Token', $this->token)->getJson('/kiosk/api/status')->assertOk();
+        $status()->assertJsonPath('mode', 'both')->assertJsonPath('workday', true);
+
+        $this->actingAs(User::factory()->create(['role' => 'staff']))
+            ->put("/admin/settings/kiosk-devices/{$device->id}", ['mode' => 'ot'])->assertForbidden();
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->put("/admin/settings/kiosk-devices/{$device->id}", ['mode' => 'xx'])->assertSessionHasErrors('mode');
+        $this->put("/admin/settings/kiosk-devices/{$device->id}", ['mode' => 'ot'])->assertSessionHasNoErrors();
+        $status()->assertJsonPath('mode', 'ot')->assertJsonPath('today', 'เวลา OT 16:30–20:00 น.');
+
+        $this->post('/admin/settings/kiosk-devices', ['name' => 'จอปกติ', 'mode' => 'normal'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('kiosk_devices', ['name' => 'จอปกติ', 'mode' => 'normal']);
+
+        // วันเสาร์: จอเวลาปกติใช้ workday ขึ้นข้อความให้ไปเครื่อง OT
+        $this->travelTo(CarbonImmutable::parse('2026-11-21 08:00:00'));
+        $status()->assertJsonPath('workday', false);
+    }
+
+    public function test_repeated_check_in_tells_how_to_check_out(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-19 08:20:00'));
+        $this->punch(['employee_code' => '6501', 'action' => 'in'])->assertOk();
+        $this->travelTo(CarbonImmutable::parse('2026-11-19 16:35:00'));
+        $detail = $this->punch(['employee_code' => '6501', 'action' => 'in'])->assertStatus(422)->json('detail');
+        $this->assertStringContainsString('ให้กดปุ่ม ลงเวลาออก ก่อน', $detail);
     }
 }

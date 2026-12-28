@@ -54,6 +54,7 @@ class KioskController extends Controller
         $device = $request->attributes->get('kiosk');
         $today = CarbonImmutable::today();
         $normal = ScheduleResolver::for('normal', $today);
+        $ot = $device->mode === 'ot' ? ScheduleResolver::for('ot', $today) : null;
 
         $recent = Punch::query()
             ->with('user:id,first_name,last_name,prefix')
@@ -70,9 +71,15 @@ class KioskController extends Controller
 
         return response()->json([
             'device' => $device->name,
+            'mode' => $device->mode,
+            'workday' => (bool) $normal,
             'server_time' => now()->toIso8601String(),
             'enabled' => (bool) Setting::get('checkin.kiosk'),
-            'today' => $normal ? "เวลาปกติ {$normal->hm('start_time')}–{$normal->hm('end_time')} น." : 'วันหยุด · ลงเวลาได้เฉพาะ OT',
+            'today' => match (true) {
+                (bool) $ot => "เวลา OT {$ot->hm('start_time')}–{$ot->hm('end_time')} น.",
+                (bool) $normal => "เวลาปกติ {$normal->hm('start_time')}–{$normal->hm('end_time')} น.",
+                default => 'วันหยุด · ลงเวลาได้เฉพาะ OT',
+            },
             'recent' => $recent,
         ]);
     }

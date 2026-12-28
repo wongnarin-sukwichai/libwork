@@ -126,6 +126,7 @@ Route::middleware('auth')->group(function () {
 
         Route::put('/settings/kiosk',[KioskDeviceController::class, 'settings']);
         Route::post('/settings/kiosk-devices', [KioskDeviceController::class, 'store']);
+        Route::put('/settings/kiosk-devices/{device}', [KioskDeviceController::class, 'update']);
         Route::post('/settings/kiosk-devices/{device}/reissue', [KioskDeviceController::class, 'reissue']);
         Route::post('/settings/kiosk-devices/{device}/toggle', [KioskDeviceController::class, 'toggle']);
     });

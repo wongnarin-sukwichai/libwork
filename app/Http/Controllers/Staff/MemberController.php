@@ -64,7 +64,6 @@ class MemberController extends Controller
                 'position' => $u->position,
                 'start_date' => $u->start_date?->toDateString(),
                 'end_date' => $u->end_date?->toDateString(),
-                'ot_eligible' => $u->ot_eligible,
                 'mobile_checkin' => $u->mobile_checkin,
                 'flex_time' => $u->flex_time,
                 'is_active' => $u->is_active,
@@ -174,7 +173,6 @@ class MemberController extends Controller
             'position' => ['nullable', 'string', 'max:150'],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'ot_eligible' => ['boolean'],
             'mobile_checkin' => ['boolean'],
             'flex_time' => ['boolean'],
             // admin ตั้ง/รีเซ็ตรหัสผ่านให้ (เว้นว่าง = ไม่เปลี่ยน) · ต้องมีอีเมลจึงจะ login ได้

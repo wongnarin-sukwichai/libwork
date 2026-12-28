@@ -62,6 +62,7 @@ class SettingController extends Controller
                 'enabled' => (bool) Setting::get('checkin.kiosk'),
                 'auth_url' => Setting::get('kiosk.auth_url'),
                 'devices' => KioskDevice::query()->latest()->get()->map(fn (KioskDevice $d) => [
+                    'mode' => $d->mode,
                     'id' => $d->id,
                     'name' => $d->name,
                     'registered' => (bool) $d->registered_at,

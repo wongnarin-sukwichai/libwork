@@ -30,7 +30,7 @@ class MemberTest extends TestCase
         $this->actingAs($admin)->post('/staff/members', [
             'first_name' => 'ภาคิน', 'last_name' => 'ทดลอง', 'email' => 'Pakin@Test.th',
             'role' => 'member', 'department_id' => $this->a->id, 'start_date' => '2026-11-03',
-            'end_date' => '2027-02-27', 'ot_eligible' => false, 'mobile_checkin' => false,
+            'end_date' => '2027-02-27', 'mobile_checkin' => false,
         ])->assertSessionHasNoErrors();
 
         $user = User::query()->where('email', 'pakin@test.th')->firstOrFail();

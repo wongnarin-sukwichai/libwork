@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 // สถานะและการสื่อสารของจอ kiosk: token ของเครื่อง, เวลาเซิร์ฟเวอร์, คิวออฟไลน์, ตรวจเน็ตมหาวิทยาลัย
 const TOKEN_KEY = 'libwork.kiosk.token';
 const QUEUE_KEY = 'libwork.kiosk.queue';
+const MODE_KEY = 'libwork.kiosk.mode';
 
 const store = {
     get(key, fallback) {
@@ -58,6 +59,8 @@ export function useKiosk() {
     const today = ref('');
     const recent = ref([]);
     const enabled = ref(true);
+    const mode = ref(store.get(MODE_KEY, 'both')); // normal | ot | both (admin กำหนดรายเครื่อง)
+    const workday = ref(true);
     const queue = ref(store.get(QUEUE_KEY, []));
 
     const status = computed(() => {
@@ -96,6 +99,9 @@ export function useKiosk() {
             today.value = data.today;
             recent.value = data.recent;
             enabled.value = data.enabled;
+            workday.value = data.workday;
+            mode.value = data.mode;
+            store.set(MODE_KEY, data.mode);
             flush();
         } catch {
             serverOnline.value = false;
@@ -173,5 +179,5 @@ export function useKiosk() {
         clearInterval(poll);
     });
 
-    return { token, device, status, now, today, recent, enabled, queue, register, punch };
+    return { token, device, status, now, today, recent, enabled, mode, workday, queue, register, punch };
 }
