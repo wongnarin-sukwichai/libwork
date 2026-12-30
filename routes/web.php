@@ -95,6 +95,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/members', [MemberController::class, 'store']);
         Route::put('/members/{member}', [MemberController::class, 'update']);
         Route::post('/members/{member}/toggle', [MemberController::class, 'toggle']);
+        Route::post('/members/{member}/reorder', [MemberController::class, 'reorder']);
         Route::get('/members/{member}/history', [MemberController::class, 'history']);
         Route::post('/members/move', [MemberController::class, 'move']);
     });

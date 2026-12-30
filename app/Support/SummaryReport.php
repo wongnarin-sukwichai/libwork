@@ -38,7 +38,7 @@ class SummaryReport
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $attendances->keys()))
             ->where(fn ($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', $to))
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $from))
-            ->orderBy('first_name')
+            ->ordered()
             ->get();
 
         $leaves = LeaveService::byDate($from->toDateString(), $to->toDateString(), $users->pluck('id')->all());

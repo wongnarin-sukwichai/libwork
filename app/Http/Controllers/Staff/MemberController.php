@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\AttendanceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -38,13 +39,18 @@ class MemberController extends Controller
         $groupTotals = (clone $query)->selectRaw('coalesce(department_id, 0) as dept, count(*) as total')
             ->groupBy('dept')->pluck('total', 'dept');
 
+        // คนแรก/คนสุดท้ายของแต่ละกลุ่ม (ทุกหน้า) ใช้ปิดปุ่มเลื่อนลำดับที่ขอบกลุ่ม
+        $edges = User::query()->ordered()->get(['id', 'department_id'])->groupBy(fn (User $u) => $u->department_id ?? 0);
+        $firstIds = $edges->map(fn ($g) => $g->first()->id)->flip();
+        $lastIds = $edges->map(fn ($g) => $g->last()->id)->flip();
+
         $members = $query
             ->with(['department:id,name', 'employmentType:id,name'])
             // เรียงตามกลุ่มงานเหมือนหน้ารายวัน · ไม่มีกลุ่มงานอยู่ท้าย
             ->orderByRaw('users.department_id is null')
             ->orderBy(Department::select('sort_order')->whereColumn('departments.id', 'users.department_id'))
             ->orderBy('users.department_id')
-            ->orderBy('first_name')
+            ->ordered()
             ->paginate(25)
             ->withQueryString()
             ->through(fn (User $u) => [
@@ -62,6 +68,8 @@ class MemberController extends Controller
                 'employment_type_id' => $u->employment_type_id,
                 'employment_type' => $u->employmentType?->name,
                 'position' => $u->position,
+                'is_first' => $firstIds->has($u->id),
+                'is_last' => $lastIds->has($u->id),
                 'start_date' => $u->start_date?->toDateString(),
                 'end_date' => $u->end_date?->toDateString(),
                 'mobile_checkin' => $u->mobile_checkin,
@@ -122,6 +130,27 @@ class MemberController extends Controller
         $member->update(['is_active' => ! $member->is_active]);
 
         return back()->with('success', ($member->is_active ? 'เปิดใช้งาน ' : 'ระงับ ').$member->full_name.' แล้ว');
+    }
+
+    /** เลื่อนลำดับในกลุ่มงาน 1 ขั้น (มีผลกับหน้ารายวัน สรุปภาพรวม และ PDF/Excel) */
+    public function reorder(Request $request, User $member): RedirectResponse
+    {
+        $data = $request->validate(['direction' => ['required', Rule::in(['up', 'down'])]]);
+
+        DB::transaction(function () use ($member, $data) {
+            $ids = User::query()->where('department_id', $member->department_id)->ordered()->lockForUpdate()->pluck('id')->all();
+            $from = array_search($member->id, $ids, true);
+            $to = $from + ($data['direction'] === 'up' ? -1 : 1);
+            if (! isset($ids[$to])) {
+                return;
+            }
+            [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
+            foreach ($ids as $i => $id) {
+                User::query()->whereKey($id)->update(['sort_order' => $i + 1]);
+            }
+        });
+
+        return back();
     }
 
     /** ย้ายกลุ่มงานพร้อมวันที่มีผล (รองรับหลายคนพร้อมกัน) */

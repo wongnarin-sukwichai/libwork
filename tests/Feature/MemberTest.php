@@ -129,4 +129,38 @@ class MemberTest extends TestCase
             ->has('members.data', 1)
             ->where('members.data.0.first_name', 'สมชาย'));
     }
+
+    public function test_admin_reorders_people_and_reports_follow(): void
+    {
+        $admin = User::factory()->admin()->create(['department_id' => $this->b->id]);
+        $type = fn (string $code) => \App\Models\EmploymentType::query()->updateOrCreate(['code' => $code], ['name' => $code, 'sort_order' => ['civil_servant' => 1, 'university_staff' => 2, 'housekeeper' => 5][$code]])->id;
+        $make = fn (string $name, ?string $code) => User::factory()->create(['first_name' => $name, 'department_id' => $this->a->id, 'employment_type_id' => $code ? $type($code) : null]);
+        $maid = $make('A', 'housekeeper');
+        $none = $make('B', null);
+        $staff = $make('C', 'university_staff');
+        $civil = $make('D', 'civil_servant');
+
+        $day = \Carbon\CarbonImmutable::parse('2026-12-21'); // วันจันทร์ วันทำการ
+        $daily = fn () => collect(collect(\App\Support\DailyReport::build($day->toDateString())['groups'])->firstWhere('id', $this->a->id)['rows'])->pluck('user_id')->all();
+        $summary = fn () => collect(collect(\App\Support\SummaryReport::build($day, $day)['groups'])->firstWhere('id', $this->a->id)['rows'])->pluck('user_id')->all();
+        $list = fn () => collect($this->actingAs($admin)->get('/staff/members?department='.$this->a->id)->viewData('page')['props']['members']['data'])->pluck('id')->all();
+
+        // ยังไม่จัด: ตามประเภทบุคลากร ไม่มีประเภทอยู่ท้าย
+        $expected = [$civil->id, $staff->id, $maid->id, $none->id];
+        $this->assertSame([$expected, $expected, $expected], [$daily(), $summary(), $list()]);
+
+        $this->actingAs($admin)->post("/staff/members/{$staff->id}/reorder", ['direction' => 'up'])->assertSessionHasNoErrors();
+        $expected = [$staff->id, $civil->id, $maid->id, $none->id];
+        $this->assertSame([$expected, $expected, $expected], [$daily(), $summary(), $list()]);
+
+        // ขอบกลุ่ม: ไม่เปลี่ยน
+        $this->actingAs($admin)->post("/staff/members/{$staff->id}/reorder", ['direction' => 'up']);
+        $this->assertSame($expected, $daily());
+
+        // ย้ายกลุ่มแล้วล้างลำดับเดิม
+        $staff->fresh()->moveToDepartment($this->b->id, now()->toDateString());
+        $this->assertNull($staff->fresh()->sort_order);
+
+        $this->actingAs(User::factory()->staff()->create())->post("/staff/members/{$maid->id}/reorder", ['direction' => 'up'])->assertForbidden();
+    }
 }

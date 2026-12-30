@@ -34,7 +34,7 @@ class DailyReport
             ->where(fn ($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', $day))
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $day))
             ->when($type === 'ot' || ! $workday, fn ($q) => $q->whereIn('id', $attendances->keys()))
-            ->orderBy('first_name')
+            ->ordered()
             ->get();
 
         $deptOn = self::departmentsOn($users, $day);

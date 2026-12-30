@@ -61,6 +61,15 @@ const toggle = (m) => {
     if (confirm(`${action} ${m.full_name}?`)) router.post(`/staff/members/${m.id}/toggle`, {}, { preserveScroll: true });
 };
 
+// ---------- เลื่อนลำดับในกลุ่มงาน (บันทึกทันที) ----------
+// กรองด้วยคำค้น/สิทธิ์/สถานะ = เห็นไม่ครบทั้งกลุ่ม เลื่อนแล้วอาจสลับกับคนที่มองไม่เห็น จึงปิดปุ่มไว้
+const canReorder = computed(() => !props.filters.q && !props.filters.role && !props.filters.status);
+const reordering = ref(false);
+const reorder = (m, direction) => {
+    reordering.value = true;
+    router.post(`/staff/members/${m.id}/reorder`, { direction }, { preserveScroll: true, preserveState: true, onFinish: () => (reordering.value = false) });
+};
+
 // ---------- จัดกลุ่มตามกลุ่มงาน (แถวเรียงตามกลุ่มมาแล้ว รวมแถวที่ติดกันเป็นกลุ่มเดียว) ----------
 const groups = computed(() => {
     const out = [];
@@ -123,12 +132,14 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
 
         <section class="card overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[960px] border-collapse text-sm">
+                <table class="w-full min-w-[1120px] border-collapse text-sm">
                     <thead>
                         <tr class="bg-navy-700 text-left text-white">
                             <th class="w-10 px-3 py-3"><input type="checkbox" class="h-4 w-4 accent-sun-500" :checked="allOnPage" aria-label="เลือกทั้งหมดในหน้านี้" @change="toggleAll"></th>
+                            <th class="px-2 py-3 font-semibold">ลำดับ</th>
                             <th class="px-2 py-3 font-semibold">ชื่อ / อีเมล</th>
                             <th class="px-2 py-3 font-semibold">รหัส</th>
+                            <th class="px-2 py-3 font-semibold">ตำแหน่ง</th>
                             <th class="px-2 py-3 font-semibold">ประเภท</th>
                             <th class="px-2 py-3 font-semibold">สิทธิ์</th>
                             <th class="px-2 py-3 text-center font-semibold">มือถือ</th>
@@ -137,15 +148,21 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                         </tr>
                     </thead>
                     <tbody v-if="!members.data.length">
-                        <tr><td colspan="8" class="px-4 py-10 text-center text-muted">ไม่พบสมาชิก</td></tr>
+                        <tr><td colspan="10" class="px-4 py-10 text-center text-muted">ไม่พบสมาชิก</td></tr>
                     </tbody>
                     <!-- จัดกลุ่มตามกลุ่มงานเหมือนหน้ารายวัน (ข้อมูลเรียงตามลำดับกลุ่มงานมาจาก server) -->
                     <tbody v-for="g in groups" :key="g.key">
                         <tr class="bg-soft-2">
-                            <td colspan="8" class="px-3 py-2 font-bold">{{ g.name }} <span v-if="g.total !== null" class="text-[13px] font-medium text-muted">· {{ g.total }} คน</span></td>
+                            <td colspan="10" class="px-3 py-2 font-bold">{{ g.name }} <span v-if="g.total !== null" class="text-[13px] font-medium text-muted">· {{ g.total }} คน</span></td>
                         </tr>
                         <tr v-for="m in g.rows" :key="m.id" class="border-b border-soft" :class="{ 'bg-page': selected.includes(m.id) }">
                             <td class="px-3 py-2.5"><input v-model="selected" type="checkbox" :value="m.id" class="h-4 w-4 accent-navy-700" :aria-label="`เลือก ${m.full_name}`"></td>
+                            <td class="px-2 py-2.5">
+                                <div class="flex">
+                                    <button type="button" class="btn-ghost h-8 px-1.5" title="เลื่อนขึ้น" :disabled="!canReorder || reordering || m.is_first" :aria-label="`เลื่อน ${m.full_name} ขึ้น`" @click="reorder(m, 'up')"><Icon name="arrow-up" :size="16" /></button>
+                                    <button type="button" class="btn-ghost h-8 px-1.5" title="เลื่อนลง" :disabled="!canReorder || reordering || m.is_last" :aria-label="`เลื่อน ${m.full_name} ลง`" @click="reorder(m, 'down')"><Icon name="arrow-down" :size="16" /></button>
+                                </div>
+                            </td>
                             <td class="px-2 py-2.5">
                                 <div class="flex items-center gap-2.5">
                                     <div class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-soft-2 text-[13px] font-bold text-navy-700">{{ m.first_name.slice(0, 2) }}</div>
@@ -159,6 +176,7 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                                 </div>
                             </td>
                             <td class="px-2 py-2.5">{{ m.employee_code ?? '—' }}</td>
+                            <td class="px-2 py-2.5">{{ m.position || '—' }}</td>
                             <td class="px-2 py-2.5 text-muted">
                                 {{ m.employment_type ?? '—' }}
                                 <div v-if="m.end_date" class="text-xs">ถึง {{ thaiDate(m.end_date, { short: true }) }}</div>
@@ -195,7 +213,7 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                 </div>
             </div>
         </section>
-        <p class="text-[13px] text-muted">"รอ login ครั้งแรก" = เพิ่มอีเมลแล้วแต่ยังไม่เคยเข้าระบบ · ระงับแล้วข้อมูลเดิมยังอยู่ครบ · กลุ่มงานเปลี่ยนผ่านปุ่ม "ย้ายกลุ่มงาน" เพื่อเก็บวันที่มีผล</p>
+        <p class="text-[13px] text-muted">"รอ login ครั้งแรก" = เพิ่มอีเมลแล้วแต่ยังไม่เคยเข้าระบบ · ระงับแล้วข้อมูลเดิมยังอยู่ครบ · กลุ่มงานเปลี่ยนผ่านปุ่ม "ย้ายกลุ่มงาน" เพื่อเก็บวันที่มีผล · ลูกศรในช่องลำดับใช้กับหน้ารายวัน สรุปภาพรวม และ PDF/Excel ด้วย (เลื่อนไม่ได้ขณะค้นหาหรือกรองสิทธิ์/สถานะ)</p>
     </div>
 
     <MemberForm

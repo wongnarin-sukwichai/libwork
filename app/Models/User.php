@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,6 +45,27 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // ย้ายกลุ่มงาน: ลำดับเดิมใช้กับกลุ่มใหม่ไม่ได้ ให้ไปต่อท้ายกลุ่มใหม่ก่อน
+        static::updating(function (User $user) {
+            if ($user->isDirty('department_id')) {
+                $user->sort_order = null;
+            }
+        });
+    }
+
+    /** ลำดับในกลุ่มงาน: ที่ admin จัดไว้ก่อน · ยังไม่จัด = ตามประเภทบุคลากรแล้วตามชื่อ (ใช้ชุดเดียวกันทุกหน้า) */
+    public function scopeOrdered(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw('users.sort_order is null')
+            ->orderBy('users.sort_order')
+            ->orderByRaw('coalesce((select t.sort_order from employment_types t where t.id = users.employment_type_id), 99999)')
+            ->orderBy('users.first_name')
+            ->orderBy('users.id');
     }
 
     protected function fullName(): Attribute
