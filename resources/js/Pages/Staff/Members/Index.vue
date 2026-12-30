@@ -2,16 +2,19 @@
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Icon from '@/Components/Icon.vue';
+import FadeSwap from '@/Components/FadeSwap.vue';
 import Modal from '@/Components/Modal.vue';
 import MemberForm from './MemberForm.vue';
 import MoveDialog from './MoveDialog.vue';
+import SuspendDialog from './SuspendDialog.vue';
+import DeleteDialog from './DeleteDialog.vue';
 import { thaiDate } from '@/utils/thaiDate';
 
 const props = defineProps({
     members: Object,
     filters: Object,
     counts: Object,
-    total: Number,
+    tabCounts: Object, // { current, inactive }
     departments: Array,
     employmentTypes: Array,
     canAssignRoles: Boolean,
@@ -28,8 +31,19 @@ watch(q, () => {
     clearTimeout(t);
     t = setTimeout(() => apply({}), 350);
 });
+// ---------- 2 ตาราง: ใช้งานอยู่ | ระงับ / พ้นสภาพ ----------
+const inactive = computed(() => props.filters.status === 'inactive');
+const total = computed(() => props.tabCounts[inactive.value ? 'inactive' : 'current']);
+const tabs = computed(() => [
+    { value: undefined, label: 'ใช้งานอยู่', count: props.tabCounts.current, active: !inactive.value },
+    { value: 'inactive', label: 'ระงับ / พ้นสภาพ', count: props.tabCounts.inactive, active: inactive.value },
+]);
+const switchTab = (value) => {
+    selected.value = [];
+    apply({ status: value });
+};
 const roleFilters = computed(() => [
-    { value: undefined, label: 'ทั้งหมด', count: props.total },
+    { value: undefined, label: 'ทั้งหมด', count: total.value },
     { value: 'admin', label: 'admin', count: props.counts.admin ?? 0 },
     { value: 'staff', label: 'staff', count: props.counts.staff ?? 0 },
     { value: 'member', label: 'member', count: props.counts.member ?? 0 },
@@ -47,6 +61,8 @@ const selectedMembers = computed(() => props.members.data.filter((m) => selected
 // ---------- dialog ----------
 const editing = ref(null); // null = ปิด, {} = เพิ่มใหม่, member = แก้ไข
 const moving = ref(null);
+const suspending = ref(null);
+const deleting = ref(null);
 const historyOf = ref(null);
 const history = ref([]);
 
@@ -57,13 +73,13 @@ const openHistory = async (m) => {
     history.value = await res.json();
 };
 const toggle = (m) => {
-    const action = m.is_active ? 'ระงับการใช้งาน' : 'เปิดใช้งาน';
-    if (confirm(`${action} ${m.full_name}?`)) router.post(`/staff/members/${m.id}/toggle`, {}, { preserveScroll: true });
+    if (m.is_active) suspending.value = m;
+    else if (confirm(`เปิดใช้งาน ${m.full_name}?`)) router.post(`/staff/members/${m.id}/toggle`, {}, { preserveScroll: true });
 };
 
 // ---------- เลื่อนลำดับในกลุ่มงาน (บันทึกทันที) ----------
-// กรองด้วยคำค้น/สิทธิ์/สถานะ = เห็นไม่ครบทั้งกลุ่ม เลื่อนแล้วอาจสลับกับคนที่มองไม่เห็น จึงปิดปุ่มไว้
-const canReorder = computed(() => !props.filters.q && !props.filters.role && !props.filters.status);
+// กรองด้วยคำค้น/สิทธิ์ = เห็นไม่ครบทั้งกลุ่ม เลื่อนแล้วอาจสลับกับคนที่มองไม่เห็น จึงปิดปุ่มไว้
+const canReorder = computed(() => !props.filters.q && !props.filters.role && !inactive.value);
 const reordering = ref(false);
 const reorder = (m, direction) => {
     reordering.value = true;
@@ -84,7 +100,7 @@ const groups = computed(() => {
 });
 
 const roleClass = { admin: 'bg-navy-700 text-white', staff: 'bg-sun-500 text-black', member: 'bg-soft text-ink' };
-const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] : !m.last_login_at && m.email ? ['รอ login ครั้งแรก', 'bg-sun-100 text-sun-800'] : ['ใช้งาน', 'bg-green-50 text-green-800']);
+const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] : m.is_expired ? ['พ้นวันสิ้นสุด', 'bg-soft text-muted'] : !m.last_login_at && m.email ? ['รอ login ครั้งแรก', 'bg-sun-100 text-sun-800'] : ['ใช้งาน', 'bg-green-50 text-green-800']);
 </script>
 
 <template>
@@ -101,6 +117,19 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                 </button>
                 <button type="button" class="btn-primary" @click="editing = {}"><Icon name="plus" :size="18" /> เพิ่มสมาชิก</button>
             </div>
+        </div>
+
+        <div class="flex w-fit gap-1 rounded-xl border border-line bg-white p-1" role="tablist">
+            <button
+                v-for="tb in tabs"
+                :key="tb.label"
+                type="button"
+                role="tab"
+                :aria-selected="tb.active"
+                class="rounded-[9px] px-4 py-2 text-sm"
+                :class="tb.active ? 'bg-navy-700 font-bold text-white' : 'hover:bg-soft'"
+                @click="switchTab(tb.value)"
+            >{{ tb.label }} <span class="opacity-70">{{ tb.count }}</span></button>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -122,21 +151,16 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                 <option value="">ทุกกลุ่มงาน</option>
                 <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}{{ d.is_active ? '' : ' (ปิดใช้งาน)' }}</option>
             </select>
-            <label for="status" class="sr-only">สถานะ</label>
-            <select id="status" class="input w-auto" :value="filters.status ?? ''" @change="apply({ status: $event.target.value || undefined })">
-                <option value="">ทุกสถานะ</option>
-                <option value="active">ใช้งาน</option>
-                <option value="suspended">ระงับ</option>
-            </select>
         </div>
 
-        <section class="card overflow-hidden">
+        <FadeSwap>
+        <section :key="inactive ? 'inactive' : 'current'" class="card overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[1120px] border-collapse text-sm">
                     <thead>
                         <tr class="bg-navy-700 text-left text-white">
                             <th class="w-10 px-3 py-3"><input type="checkbox" class="h-4 w-4 accent-sun-500" :checked="allOnPage" aria-label="เลือกทั้งหมดในหน้านี้" @change="toggleAll"></th>
-                            <th class="px-2 py-3 font-semibold">ลำดับ</th>
+                            <th v-if="!inactive" class="px-2 py-3 font-semibold">ลำดับ</th>
                             <th class="px-2 py-3 font-semibold">ชื่อ / อีเมล</th>
                             <th class="px-2 py-3 font-semibold">รหัส</th>
                             <th class="px-2 py-3 font-semibold">ตำแหน่ง</th>
@@ -148,7 +172,7 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                         </tr>
                     </thead>
                     <tbody v-if="!members.data.length">
-                        <tr><td colspan="10" class="px-4 py-10 text-center text-muted">ไม่พบสมาชิก</td></tr>
+                        <tr><td colspan="10" class="px-4 py-10 text-center text-muted">{{ inactive && !total ? 'ยังไม่มีคนที่ระงับหรือพ้นสภาพ' : 'ไม่พบสมาชิก' }}</td></tr>
                     </tbody>
                     <!-- จัดกลุ่มตามกลุ่มงานเหมือนหน้ารายวัน (ข้อมูลเรียงตามลำดับกลุ่มงานมาจาก server) -->
                     <tbody v-for="g in groups" :key="g.key">
@@ -157,7 +181,7 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                         </tr>
                         <tr v-for="m in g.rows" :key="m.id" class="border-b border-soft" :class="{ 'bg-page': selected.includes(m.id) }">
                             <td class="px-3 py-2.5"><input v-model="selected" type="checkbox" :value="m.id" class="h-4 w-4 accent-navy-700" :aria-label="`เลือก ${m.full_name}`"></td>
-                            <td class="px-2 py-2.5">
+                            <td v-if="!inactive" class="px-2 py-2.5">
                                 <div class="flex">
                                     <button type="button" class="btn-ghost h-8 px-1.5" title="เลื่อนขึ้น" :disabled="!canReorder || reordering || m.is_first" :aria-label="`เลื่อน ${m.full_name} ขึ้น`" @click="reorder(m, 'up')"><Icon name="arrow-up" :size="16" /></button>
                                     <button type="button" class="btn-ghost h-8 px-1.5" title="เลื่อนลง" :disabled="!canReorder || reordering || m.is_last" :aria-label="`เลื่อน ${m.full_name} ลง`" @click="reorder(m, 'down')"><Icon name="arrow-down" :size="16" /></button>
@@ -192,6 +216,7 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                                     <button type="button" class="btn-ghost h-9 px-2" :title="m.is_active ? 'ระงับ' : 'เปิดใช้งาน'" :aria-label="`${m.is_active ? 'ระงับ' : 'เปิดใช้งาน'} ${m.full_name}`" @click="toggle(m)">
                                         <Icon :name="m.is_active ? 'user-minus' : 'user-check'" :size="17" />
                                     </button>
+                                    <button v-if="!m.is_active" type="button" class="btn-ghost h-9 px-2 text-red-700" title="ลบออกจากระบบ" :aria-label="`ลบ ${m.full_name} ออกจากระบบ`" @click="deleting = m"><Icon name="trash-2" :size="17" /></button>
                                 </div>
                             </td>
                         </tr>
@@ -213,7 +238,8 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
                 </div>
             </div>
         </section>
-        <p class="text-[13px] text-muted">"รอ login ครั้งแรก" = เพิ่มอีเมลแล้วแต่ยังไม่เคยเข้าระบบ · ระงับแล้วข้อมูลเดิมยังอยู่ครบ · กลุ่มงานเปลี่ยนผ่านปุ่ม "ย้ายกลุ่มงาน" เพื่อเก็บวันที่มีผล · ลูกศรในช่องลำดับใช้กับหน้ารายวัน สรุปภาพรวม และ PDF/Excel ด้วย (เลื่อนไม่ได้ขณะค้นหาหรือกรองสิทธิ์/สถานะ)</p>
+        </FadeSwap>
+        <p class="text-[13px] text-muted">"รอ login ครั้งแรก" = เพิ่มอีเมลแล้วแต่ยังไม่เคยเข้าระบบ · ระงับหรือเลยวันสิ้นสุดแล้วย้ายไปแท็บ "ระงับ / พ้นสภาพ" ข้อมูลเดิมยังอยู่ครบ (คนที่พ้นวันสิ้นสุด แก้วันสิ้นสุดเพื่อกลับมาใช้งาน) · ลบออกจากระบบได้เฉพาะคนที่ถูกระงับแล้ว · กลุ่มงานเปลี่ยนผ่านปุ่ม "ย้ายกลุ่มงาน" เพื่อเก็บวันที่มีผล · ลูกศรในช่องลำดับใช้กับหน้ารายวัน สรุปภาพรวม และ PDF/Excel ด้วย (เลื่อนไม่ได้ขณะค้นหาหรือกรองสิทธิ์)</p>
     </div>
 
     <MemberForm
@@ -225,6 +251,8 @@ const status = (m) => (!m.is_active ? ['ระงับ', 'bg-soft text-muted'] 
         @close="editing = null"
     />
     <MoveDialog v-if="moving" :members="moving" :departments="departments" @close="moving = null; selected = []" />
+    <SuspendDialog v-if="suspending" :member="suspending" @close="suspending = null" />
+    <DeleteDialog v-if="deleting" :member="deleting" @close="deleting = null" />
     <Modal v-if="historyOf" :title="`ประวัติกลุ่มงาน · ${historyOf.full_name}`" width="max-w-lg" @close="historyOf = null">
         <p v-if="!history.length" class="text-muted">กำลังโหลด…</p>
         <ol class="space-y-2">

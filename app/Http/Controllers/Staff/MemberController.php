@@ -5,12 +5,16 @@ namespace App\Http\Controllers\Staff;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\EmploymentType;
+use App\Models\Punch;
 use App\Models\User;
 use App\Support\AttendanceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,7 +27,11 @@ class MemberController extends Controller
     {
         $filters = $request->only('q', 'role', 'department', 'status');
 
+        // 2 ตาราง: ใช้งานอยู่ (ค่าเริ่มต้น) | ระงับ / พ้นสภาพ (status=inactive)
+        $current = ($filters['status'] ?? null) !== 'inactive';
+
         $query = User::query()
+            ->current($current)
             ->when($filters['q'] ?? null, function ($q, $term) {
                 $q->where(fn ($w) => $w->where('first_name', 'like', "%{$term}%")
                     ->orWhere('last_name', 'like', "%{$term}%")
@@ -31,21 +39,20 @@ class MemberController extends Controller
                     ->orWhere('employee_code', 'like', "%{$term}%"));
             })
             ->when($filters['role'] ?? null, fn ($q, $role) => $q->where('role', $role))
-            ->when($filters['department'] ?? null, fn ($q, $id) => $q->where('department_id', $id))
-            ->when(($filters['status'] ?? null) === 'active', fn ($q) => $q->where('is_active', true))
-            ->when(($filters['status'] ?? null) === 'suspended', fn ($q) => $q->where('is_active', false));
+            ->when($filters['department'] ?? null, fn ($q, $id) => $q->where('department_id', $id));
 
         // จำนวนคนในแต่ละกลุ่มงานตามตัวกรอง (ทุกหน้า) ใช้แสดงที่หัวกลุ่ม · key 0 = ไม่มีกลุ่มงาน
         $groupTotals = (clone $query)->selectRaw('coalesce(department_id, 0) as dept, count(*) as total')
             ->groupBy('dept')->pluck('total', 'dept');
 
         // คนแรก/คนสุดท้ายของแต่ละกลุ่ม (ทุกหน้า) ใช้ปิดปุ่มเลื่อนลำดับที่ขอบกลุ่ม
-        $edges = User::query()->ordered()->get(['id', 'department_id'])->groupBy(fn (User $u) => $u->department_id ?? 0);
+        $edges = User::query()->current($current)->ordered()->get(['id', 'department_id'])->groupBy(fn (User $u) => $u->department_id ?? 0);
         $firstIds = $edges->map(fn ($g) => $g->first()->id)->flip();
         $lastIds = $edges->map(fn ($g) => $g->last()->id)->flip();
 
         $members = $query
             ->with(['department:id,name', 'employmentType:id,name'])
+            ->when(! $current, fn ($q) => $q->withCount(['attendances', 'allLeaveRecords']))
             // เรียงตามกลุ่มงานเหมือนหน้ารายวัน · ไม่มีกลุ่มงานอยู่ท้าย
             ->orderByRaw('users.department_id is null')
             ->orderBy(Department::select('sort_order')->whereColumn('departments.id', 'users.department_id'))
@@ -75,6 +82,9 @@ class MemberController extends Controller
                 'mobile_checkin' => $u->mobile_checkin,
                 'flex_time' => $u->flex_time,
                 'is_active' => $u->is_active,
+                'attendances_count' => $u->attendances_count ?? 0,
+                'leaves_count' => $u->all_leave_records_count ?? 0,
+                'is_expired' => (bool) $u->end_date?->endOfDay()->isPast(),
                 'last_login_at' => $u->last_login_at?->toIso8601String(),
             ]);
 
@@ -82,8 +92,8 @@ class MemberController extends Controller
             'members' => $members,
             'groupTotals' => $groupTotals,
             'filters' => $filters,
-            'counts' => User::query()->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role'),
-            'total' => User::query()->count(),
+            'counts' => User::query()->current($current)->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role'),
+            'tabCounts' => ['current' => User::query()->current()->count(), 'inactive' => User::query()->current(false)->count()],
             'departments' => Department::query()->ordered()->get(['id', 'name', 'is_active']),
             'employmentTypes' => EmploymentType::query()->ordered()->where('is_active', true)->get(['id', 'name']),
             'canAssignRoles' => $request->user()->isAdmin(),
@@ -127,9 +137,64 @@ class MemberController extends Controller
         abort_if($member->is($request->user()), 422, 'ระงับบัญชีตัวเองไม่ได้');
         abort_if($member->isStaff() && ! $request->user()->isAdmin(), 403);
 
-        $member->update(['is_active' => ! $member->is_active]);
+        $today = now()->toDateString();
 
-        return back()->with('success', ($member->is_active ? 'เปิดใช้งาน ' : 'ระงับ ').$member->full_name.' แล้ว');
+        if (! $member->is_active) {
+            // วันสิ้นสุดที่ผ่านมาแล้ว (หรือวันนี้) ต้องล้าง ไม่งั้นเปิดแล้วยังใช้งานไม่ได้
+            $cleared = $member->end_date && $member->end_date->toDateString() <= $today;
+            $member->update(['is_active' => true, ...($cleared ? ['end_date' => null] : [])]);
+
+            return back()->with('success', "เปิดใช้งาน {$member->full_name} แล้ว".($cleared ? ' (ล้างวันสิ้นสุดเดิม)' : ''));
+        }
+
+        // ระงับ: เก็บวันทำงานวันสุดท้ายเป็นวันสิ้นสุด รายงานจึงแสดงครบถึงวันนั้น
+        $data = $request->validate([
+            'end_date' => ['nullable', 'date', 'before_or_equal:today', ...($member->start_date ? ['after_or_equal:'.$member->start_date->toDateString()] : [])],
+        ], [
+            'end_date.before_or_equal' => 'วันทำงานวันสุดท้ายต้องไม่เกินวันนี้ (ถ้ายังไม่ถึงวันออก ให้ใส่วันสิ้นสุดในหน้าแก้ไขแทน)',
+            'end_date.after_or_equal' => 'วันทำงานวันสุดท้ายต้องไม่ก่อนวันเริ่มงาน',
+        ]);
+        $end = isset($data['end_date']) ? Carbon::parse($data['end_date'])->toDateString() : min($member->end_date?->toDateString() ?? $today, $today);
+        $lastWork = $member->attendances()->whereDate('work_date', '>', $end)->max('work_date');
+        if ($lastWork) {
+            throw ValidationException::withMessages(['end_date' => 'มีการลงเวลาหลังวันนี้ ล่าสุด '.thai_date($lastWork).' กรุณาเลือกวันนั้นหรือหลังจากนั้น']);
+        }
+        $member->update(['is_active' => false, 'end_date' => $end]);
+
+        return back()->with('success', "ระงับ {$member->full_name} แล้ว");
+    }
+
+    /** ลบถาวรพร้อมประวัติทั้งหมด: เฉพาะคนที่ถูกระงับแล้ว · มีประวัติต้องพิมพ์ชื่อยืนยัน */
+    public function destroy(Request $request, User $member): RedirectResponse
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+        abort_if($member->is($request->user()), 422, 'ลบบัญชีตัวเองไม่ได้');
+        if ($member->is_active) {
+            return back()->with('error', 'ลบได้เฉพาะคนที่ถูกระงับแล้ว');
+        }
+
+        $name = $member->full_name;
+        $hasHistory = $member->attendances()->exists() || $member->allLeaveRecords()->exists();
+        if ($hasHistory && trim((string) $request->input('confirm_name')) !== $name) {
+            throw ValidationException::withMessages(['confirm_name' => 'ชื่อไม่ตรง กรุณาพิมพ์ชื่อให้ตรงกับที่แสดง']);
+        }
+
+        $files = DB::transaction(function () use ($member) {
+            $punches = Punch::query()->where('user_id', $member->id);
+            $files = $member->attendances()->get(['check_in_photo', 'check_out_photo'])
+                ->flatMap(fn ($a) => [$a->check_in_photo, $a->check_out_photo])
+                ->merge((clone $punches)->pluck('photo'))
+                ->merge($member->allLeaveRecords()->pluck('attachment'))
+                ->filter()->unique()->values()->all();
+            $punches->delete(); // ตารางนี้ไม่ลบตามอัตโนมัติ
+            DB::table('sessions')->where('user_id', $member->id)->delete();
+            $member->delete(); // ลงเวลา วันลา ยอดสะสม และประวัติกลุ่มงานลบตาม (cascade)
+
+            return $files;
+        });
+        Storage::disk('local')->delete($files);
+
+        return back()->with('success', "ลบ {$name} ออกจากระบบแล้ว");
     }
 
     /** เลื่อนลำดับในกลุ่มงาน 1 ขั้น (มีผลกับหน้ารายวัน สรุปภาพรวม และ PDF/Excel) */
@@ -139,8 +204,14 @@ class MemberController extends Controller
 
         DB::transaction(function () use ($member, $data) {
             $ids = User::query()->where('department_id', $member->department_id)->ordered()->lockForUpdate()->pluck('id')->all();
+            // สลับกับคนถัดไปที่เห็นในตาราง (ข้ามคนที่ระงับ/พ้นสภาพ ซึ่งอยู่อีกตาราง)
+            $visible = User::query()->where('department_id', $member->department_id)->current()->pluck('id')->flip();
             $from = array_search($member->id, $ids, true);
-            $to = $from + ($data['direction'] === 'up' ? -1 : 1);
+            $step = $data['direction'] === 'up' ? -1 : 1;
+            $to = $from + $step;
+            while (isset($ids[$to]) && ! $visible->has($ids[$to])) {
+                $to += $step;
+            }
             if (! isset($ids[$to])) {
                 return;
             }

@@ -30,7 +30,7 @@ class DailyReport
 
         // เวลาปกติ: ทุกคนที่ยังทำงานอยู่ในวันนั้น · OT: เฉพาะคนที่มีรายการ OT
         $users = User::query()
-            ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $attendances->keys()))
+            ->where(fn ($q) => $q->reportable()->orWhereIn('id', $attendances->keys()))
             ->where(fn ($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', $day))
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $day))
             ->when($type === 'ot' || ! $workday, fn ($q) => $q->whereIn('id', $attendances->keys()))

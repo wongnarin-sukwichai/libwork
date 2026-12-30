@@ -35,7 +35,7 @@ class SummaryReport
             ->groupBy('user_id');
 
         $users = User::query()
-            ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $attendances->keys()))
+            ->where(fn ($q) => $q->reportable()->orWhereIn('id', $attendances->keys()))
             ->where(fn ($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', $to))
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $from))
             ->ordered()

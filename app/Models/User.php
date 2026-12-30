@@ -68,6 +68,22 @@ class User extends Authenticatable
             ->orderBy('users.id');
     }
 
+    /** ใช้งานอยู่วันนี้: ไม่ถูกระงับและยังไม่เลยวันสิ้นสุด (เงื่อนไขเดียวกับ SignOutInactive) */
+    public function scopeCurrent(Builder $query, bool $current = true): Builder
+    {
+        $today = now()->toDateString();
+
+        return $current
+            ? $query->where('is_active', true)->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $today))
+            : $query->where(fn ($q) => $q->where('is_active', false)->orWhereDate('end_date', '<', $today));
+    }
+
+    /** คนที่ต้องอยู่ในรายงานแม้ไม่มีการลงเวลา: ใช้งานอยู่ หรือมีวันสิ้นสุด (ระงับแล้วยังแสดงถึงวันนั้น · ผู้เรียกกรองช่วงวันเอง) */
+    public function scopeReportable(Builder $query): Builder
+    {
+        return $query->where(fn ($q) => $q->where('is_active', true)->orWhereNotNull('end_date'));
+    }
+
     protected function fullName(): Attribute
     {
         return Attribute::get(fn () => trim(($this->prefix ?? '').$this->first_name.' '.$this->last_name));
@@ -91,6 +107,12 @@ class User extends Authenticatable
     public function attendances(): HasMany
     {
         return $this->hasMany(Attendance::class);
+    }
+
+    /** ใบลาทั้งหมด รวมที่ลบไปแล้ว (ใช้นับ/ล้างตอนลบบุคลากร) */
+    public function allLeaveRecords(): HasMany
+    {
+        return $this->hasMany(LeaveRecord::class)->withTrashed();
     }
 
     public function isAdmin(): bool

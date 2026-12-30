@@ -130,6 +130,101 @@ class MemberTest extends TestCase
             ->where('members.data.0.first_name', 'สมชาย'));
     }
 
+    public function test_suspended_and_expired_members_are_in_a_separate_table(): void
+    {
+        $admin = User::factory()->admin()->create(['department_id' => $this->b->id]);
+        $make = fn (string $name, array $extra = []) => User::factory()->create(['first_name' => $name, 'department_id' => $this->a->id, ...$extra]);
+        $a = $make('A');
+        $suspended = $make('B', ['is_active' => false]);
+        $expired = $make('C', ['end_date' => now()->subDay()->toDateString()]);
+        $lastDay = $make('D', ['end_date' => now()->toDateString()]);
+
+        $props = fn (string $query = '') => $this->actingAs($admin)->get("/staff/members?department={$this->a->id}{$query}")->viewData('page')['props'];
+        $ids = fn (array $p) => collect($p['members']['data'])->pluck('id')->all();
+
+        $this->assertSame([$a->id, $lastDay->id], $ids($props()));
+        $inactive = $props('&status=inactive');
+        $this->assertSame([$suspended->id, $expired->id], $ids($inactive));
+        $this->assertSame(2, $inactive['tabCounts']['inactive']);
+
+        // เลื่อนลำดับข้ามคนที่อยู่อีกตาราง
+        $this->actingAs($admin)->post("/staff/members/{$lastDay->id}/reorder", ['direction' => 'up']);
+        $this->assertSame([$lastDay->id, $a->id], $ids($props()));
+
+        $this->actingAs($admin)->post("/staff/members/{$suspended->id}/toggle");
+        $this->assertContains($suspended->id, $ids($props()));
+    }
+
+    public function test_suspend_records_last_day_and_reports_keep_person_until_then(): void
+    {
+        $this->travelTo('2026-12-23 09:00'); // วันพุธ
+        $admin = User::factory()->admin()->create();
+        $m = User::factory()->create(['department_id' => $this->a->id, 'start_date' => '2026-12-01']);
+        \App\Models\Attendance::query()->create(['user_id' => $m->id, 'work_date' => '2026-12-18', 'type' => 'normal', 'check_in_at' => '2026-12-18 08:30']);
+        $url = "/staff/members/{$m->id}/toggle";
+
+        $this->actingAs($admin)->post($url, ['end_date' => '2026-12-24'])->assertSessionHasErrors('end_date');
+        $this->actingAs($admin)->post($url, ['end_date' => '2026-12-17'])->assertSessionHasErrors('end_date'); // มีลงเวลาหลังจากนั้น
+        $this->assertTrue($m->fresh()->is_active);
+        $this->actingAs($admin)->post($url, ['end_date' => '2026-12-21'])->assertSessionHasNoErrors();
+        $m->refresh();
+        $this->assertFalse($m->is_active);
+        $this->assertSame('2026-12-21', $m->end_date->toDateString());
+
+        // 21 ธ.ค. ไม่ได้ลงเวลา: ยังอยู่ในรายงาน · 22 ธ.ค. ไม่อยู่แล้ว
+        $daily = fn (string $d) => collect(\App\Support\DailyReport::build($d)['groups'])->flatMap(fn ($g) => $g['rows'])->pluck('user_id');
+        $this->assertTrue($daily('2026-12-21')->contains($m->id));
+        $this->assertFalse($daily('2026-12-22')->contains($m->id));
+        $day = fn (string $d) => \Carbon\CarbonImmutable::parse($d);
+        $summary = \App\Support\SummaryReport::build($day('2026-12-21'), $day('2026-12-22'));
+        $this->assertTrue(collect($summary['groups'])->flatMap(fn ($g) => $g['rows'])->pluck('user_id')->contains($m->id));
+        $person = \App\Support\PersonReport::build($m, $day('2026-12-21'), $day('2026-12-23'));
+        $this->assertSame(['2026-12-21'], array_column($person['rows'], 'date'));
+        $this->assertSame(1, $person['stats']['workdays']);
+        $absent = collect(\App\Support\MonthClose::anomalies('2026-12'))->where('user_id', $m->id)->where('kind', 'absent')->pluck('date');
+        $this->assertTrue($absent->contains('2026-12-21'));
+        $this->assertFalse($absent->contains('2026-12-22'));
+
+        $this->actingAs($admin)->post($url)->assertSessionHasNoErrors();
+        $this->assertTrue($m->fresh()->is_active);
+        $this->assertNull($m->fresh()->end_date);
+    }
+
+    public function test_admin_deletes_only_suspended_members_with_their_data(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        $disk->put('attendance/mine.jpg', 'x');
+        $disk->put('attendance/other.jpg', 'x');
+        $admin = User::factory()->admin()->create();
+        $m = User::factory()->create(['department_id' => $this->a->id]);
+        $empty = User::factory()->create(['is_active' => false]);
+        $other = User::factory()->create();
+        foreach ([[$m, 'mine'], [$other, 'other']] as [$u, $file]) {
+            \App\Models\Attendance::query()->create(['user_id' => $u->id, 'work_date' => '2026-12-18', 'type' => 'normal', 'check_in_at' => '2026-12-18 08:30', 'check_in_photo' => "attendance/{$file}.jpg"]);
+            \App\Models\Punch::query()->create(['user_id' => $u->id, 'action' => 'in', 'punched_at' => now(), 'received_at' => now(), 'result' => 'ok', 'photo' => "attendance/{$file}.jpg"]);
+        }
+
+        $this->actingAs($admin)->delete("/staff/members/{$m->id}", ['confirm_name' => $m->full_name])->assertSessionHas('error');
+        $this->assertModelExists($m);
+
+        $m->update(['is_active' => false]);
+        $this->actingAs(User::factory()->staff()->create())->delete("/staff/members/{$m->id}", ['confirm_name' => $m->full_name])->assertForbidden();
+        $this->actingAs($admin)->delete("/staff/members/{$m->id}")->assertSessionHasErrors('confirm_name');
+        $this->assertModelExists($m);
+
+        $this->actingAs($admin)->delete("/staff/members/{$m->id}", ['confirm_name' => $m->full_name])->assertSessionHasNoErrors();
+        $this->assertModelMissing($m);
+        $this->assertSame([$other->id], \App\Models\Attendance::query()->pluck('user_id')->all());
+        $this->assertSame([$other->id], \App\Models\Punch::query()->pluck('user_id')->all());
+        $disk->assertMissing('attendance/mine.jpg');
+        $disk->assertExists('attendance/other.jpg');
+
+        // ไม่มีประวัติ: ไม่ต้องพิมพ์ชื่อ
+        $this->actingAs($admin)->delete("/staff/members/{$empty->id}")->assertSessionHasNoErrors();
+        $this->assertModelMissing($empty);
+    }
+
     public function test_admin_reorders_people_and_reports_follow(): void
     {
         $admin = User::factory()->admin()->create(['department_id' => $this->b->id]);

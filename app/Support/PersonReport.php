@@ -23,6 +23,8 @@ class PersonReport
         $leaves = LeaveService::byDate($from->toDateString(), $to->toDateString(), [$user->id]);
         $holidays = \App\Models\Holiday::map();
 
+        $endDate = $user->end_date?->toDateString();
+
         $rows = [];
         $workdays = 0;
         $leaveDays = 0.0;
@@ -33,6 +35,10 @@ class PersonReport
                 $workday = ScheduleResolver::isWorkday($d);
                 $n = $items->get($key)?->firstWhere('type', 'normal');
                 $o = $items->get($key)?->firstWhere('type', 'ot');
+                // เลยวันสิ้นสุดแล้ว: ไม่นับเป็นวันทำการ/ไม่ได้ลงเวลา
+                if ($endDate && $key > $endDate && ! $n && ! $o) {
+                    continue;
+                }
                 if (! $workday && ! $n && ! $o) {
                     if ($includeHolidays) {
                         $rows[] = ['date' => $key, 'holiday' => true, 'status' => $holidays[$key] ?? 'วันหยุด', 'tone' => 'neutral'] + self::empty();

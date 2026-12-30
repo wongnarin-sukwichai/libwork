@@ -92,7 +92,7 @@ class MonthClose
                     continue;
                 }
                 if (! $a || (! $a->check_in_at && ! $a->check_out_at)) {
-                    if ($u->is_active) {
+                    if ($u->is_active || $u->end_date) { // ระงับแล้วยังตรวจถึงวันสิ้นสุด (ตรงกับหน้ารายวัน)
                         // ลาครึ่งวันแต่ไม่มาอีกครึ่ง: ตกลงกันว่า HR แก้เป็นลาเต็มวันเอง (ระบบแค่เตือน)
                         $push($u, $date, 'absent', $leave
                             ? 'มีใบ'.LeaveService::label($leave).' แต่ไม่ได้ลงเวลาอีกครึ่งวัน · ถ้าไม่ได้มาทั้งวันให้แก้เป็นลาเต็มวัน'
